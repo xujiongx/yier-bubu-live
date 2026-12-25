@@ -4,6 +4,8 @@ import { buildRoom } from './scene/room.js';
 import { friends } from './interactions/friends.js';
 import { clamp } from './scene/shapes.js';
 import { createPureResidents } from './characters/code-actors.js';
+import { createSound } from './audio/sound.js';
+import { bindSoundControls } from './audio/controls.js';
 const $ = (id) => document.getElementById(id),
   canvas = $('view');
 let toastKey;
@@ -25,8 +27,10 @@ async function run() {
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-5, 5, 5, -5, 0.1, 100);
+  const sound = createSound(say);
+  bindSoundControls(sound);
   const home = buildRoom(scene),
-    bears = friends(home, say, createPureResidents());
+    bears = friends(home, say, createPureResidents(), sound);
   const { room, win, sofa, clock, frame, lamp, plant, table, radio } = home;
   let az = 0.516,
     el = 0.492,
@@ -88,6 +92,7 @@ async function run() {
   }
   function setTime() {
     night = !night;
+    sound.setNight(night);
     lit = true;
     home.lighting(night, lit);
     document.body.classList.toggle('night', night);
@@ -101,6 +106,7 @@ async function run() {
   home.lighting(night, lit);
   function toggleLight() {
     lit = !lit;
+    sound.effect('switch');
     home.lighting(night, lit);
     say(lit ? '留一盏暖灯。' : '灯关好啦。');
   }
@@ -141,6 +147,7 @@ async function run() {
     if (!tray.hidden && !tray.contains(e.target) && !emotes.contains(e.target)) hideMoods();
   });
   function capture() {
+    sound.effect('shutter');
     renderer.render(scene, camera);
     const out = document.createElement('canvas');
     out.width = canvas.width;
@@ -180,7 +187,16 @@ async function run() {
     [table, ['下午茶', bears.tea]],
     [plant, ['浇水', bears.waterPot]],
     [sofa, ['抱抱', bears.hug]],
-    [clock, ['现在几点', () => say(new Date().toLocaleTimeString('zh-CN'))]],
+    [
+      clock,
+      [
+        '现在几点',
+        () => {
+          sound.effect('tap');
+          say(new Date().toLocaleTimeString('zh-CN'));
+        },
+      ],
+    ],
     [frame, ['拍一张照片', capture]],
   ]);
   for (const c of home.cups) actions.set(c, ['下午茶', bears.tea]);

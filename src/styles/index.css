@@ -101,6 +101,7 @@
         filter: drop-shadow(0 3px 0 var(--shade));
       }
       .tools {
+        z-index: 1;
         right: 3.35vw;
         top: max(26px, 4.7vh, env(safe-area-inset-top));
         gap: 11px;
@@ -383,7 +384,7 @@
         header {
           gap: 9px;
         }
-        .tools button {
+        .tools > button {
           font-size: 14px;
           height: 44px;
           padding: 0 14px;
@@ -414,12 +415,12 @@
           letter-spacing: 0;
           margin-top: 4px;
         }
-        .tools button {
+        .tools > button {
           width: 41px;
           height: 41px;
           padding: 0;
         }
-        .tools span {
+        .tools > button > span {
           display: none;
         }
         nav {
@@ -459,7 +460,7 @@
         .tools {
           gap: 5px;
         }
-        .tools button {
+        .tools > button {
           height: 36px;
           width: 36px;
         }
@@ -480,10 +481,10 @@
         }
         small,
         .logo,
-        .tools span {
+        .tools > button > span {
           display: none;
         }
-        .tools button {
+        .tools > button {
           height: 36px;
           width: 36px;
           padding: 0;
@@ -574,7 +575,7 @@
           gap: 5px;
           right: 3.5vw;
         }
-        .tools button {
+        .tools > button {
           width: 36px;
           height: 36px;
         }
@@ -602,9 +603,124 @@
           gap: 4px;
         }
       }
+      #sound[aria-expanded='true'],
       #emotes[aria-expanded='true'] {
         background: var(--chip);
         color: var(--pop);
+      }
+      #sound.muted .waves,
+      #sound:not(.muted) .silent {
+        display: none;
+      }
+      #soundPanel {
+        position: absolute;
+        top: calc(100% + 12px);
+        right: 0;
+        width: min(308px, 92vw);
+        max-height: calc(90vh - 85px);
+        padding: 14px 18px 17px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        font-size: 14px;
+      }
+      .sound-heading,
+      .previews {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .sound-heading {
+        margin-bottom: 6px;
+      }
+      #soundTitle {
+        font-size: 18px;
+      }
+      #soundPanel button {
+        height: 38px;
+        padding: 0 10px;
+        gap: 6px;
+        box-shadow: none;
+      }
+      #mute {
+        background: var(--chip);
+        border: 0;
+        font-size: 13px;
+      }
+      #mute span {
+        background: var(--muted);
+        width: 32px;
+        border-radius: 12px;
+        padding: 3px;
+      }
+      #mute span::after {
+        content: '';
+        display: block;
+        width: 13px;
+        height: 13px;
+        border-radius: 50%;
+        background: var(--paper);
+        transition: transform 0.16s;
+      }
+      #mute[aria-pressed='true'] span {
+        background: var(--pop);
+      }
+      #mute[aria-pressed='true'] span::after {
+        transform: translateX(13px);
+      }
+      #soundPanel label {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) 40px;
+        align-items: center;
+        gap: 9px;
+      }
+      #soundPanel label span {
+        color: var(--muted);
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+      #soundPanel input {
+        margin: 0;
+        height: 38px;
+        width: 100%;
+        accent-color: var(--pop);
+        cursor: pointer;
+      }
+      .night #soundPanel input {
+        color-scheme: dark;
+      }
+      .previews {
+        border-top: 1px solid var(--edge);
+        padding-top: 12px;
+        margin-top: 7px;
+      }
+      .previews button {
+        flex: 1;
+      }
+      .previews button:disabled {
+        opacity: 0.5;
+        cursor: default;
+        transform: none;
+        background: var(--paper);
+        color: inherit;
+      }
+      .previews .face-icon {
+        width: 29px;
+      }
+      @media (max-height: 510px) and (orientation: landscape), (max-width: 450px) and (max-height: 730px) {
+        #soundPanel {
+          max-height: calc(100vh - 75px);
+          padding: 10px 15px;
+        }
+        #soundPanel button,
+        #soundPanel input {
+          height: 32px;
+        }
+        .previews {
+          padding-top: 8px;
+          margin-top: 4px;
+        }
       }
       #moods {
         position: fixed;
@@ -709,7 +825,8 @@
         flex: none;
       }
       #moods:has([value='both']:checked) .faces button:nth-child(even) .face-icon,
-      #moods:has([value='1']:checked) .face-icon {
+      #moods:has([value='1']:checked) .face-icon,
+      [data-preview='bubu'] .face-icon {
         --fur: #e6ac8f;
         --ear: var(--fur);
         --blush: #ffcb83;

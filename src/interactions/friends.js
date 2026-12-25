@@ -15,7 +15,7 @@ import {
 
 const $ = (id) => document.getElementById(id);
 const now = () => performance.now() / 1000;
-export function friends(home, say, actors) {
+export function friends(home, say, actors, sound) {
   const { room, cups, leaves, needle } = home;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const spots = [g(room), g(room)];
@@ -67,6 +67,7 @@ export function friends(home, say, actors) {
   function play(tag) {
     const start = resetMotion();
     action = { tag, start };
+    sound?.perform(tag, start);
     showAction(tag);
   }
   function hug() {
@@ -83,7 +84,8 @@ export function friends(home, say, actors) {
     if (action && action.tag !== 'Dance') resetMotion();
     moods[i] = null;
     wave[i] = Math.max(now(), returning?.until ?? 0);
-    say(i ? '一起喝杯茶吧。' : '给你留了块饼干！');
+    sound?.perform('Wave', wave[i], [i]);
+    say(i ? '你来啦，快进来坐！' : '给你留了块饼干！');
   }
   function emote(tag, who, repeat) {
     const selected = [0, 1].filter((i) => who === 'both' || String(i) === who);
@@ -91,15 +93,18 @@ export function friends(home, say, actors) {
     if (!duration || !selected.length) return false;
     const time = resetMotion(true);
     for (const i of selected) moods[i] = { tag, time, duration, repeat };
+    sound?.perform(tag, time, selected);
     return true;
   }
   function waterPot() {
     water = now();
-    say('花开啦！');
+    sound?.perform('Water', water);
+    say('看，小花都开啦！');
   }
   function dance() {
     if (action?.tag === 'Dance') {
       resetMotion();
+      sound?.perform('Rest');
       say('歇一会儿吧。');
     } else {
       play('Dance');
@@ -108,11 +113,12 @@ export function friends(home, say, actors) {
   }
   function walk() {
     if (action?.tag === 'Walk') {
-      resetMotion();
-      say('回到地毯上啦。');
+      const start = resetMotion();
+      sound?.perform('Home', start);
+      say('我们回来啦！');
     } else {
       play('Walk');
-      say('在家里散散步吧！');
+      say('咱们去散散步吧！');
     }
   }
   function currentAction(t) {
@@ -135,6 +141,7 @@ export function friends(home, say, actors) {
     const active = currentAction(t);
     const [name, elapsed] = active;
     const dancing = name === 'Dance';
+    sound?.setDancing(dancing);
     const trip = name === 'Walk';
     const walkTime = trip ? elapsed : 0;
     const homes = serveTea(name === 'Tea' ? elapsed : 0);
@@ -205,6 +212,9 @@ export function friends(home, say, actors) {
     greet,
     waterPot,
     emote,
-    stopEmotes: () => moods.fill(null),
+    stopEmotes() {
+      if (moods.some(Boolean)) sound?.stop();
+      moods.fill(null);
+    },
   };
 }
