@@ -47,7 +47,7 @@ const fs = require('node:fs'),
       if (process.argv.includes('--preview')) {
         const base = name === 'preview' ? __dirname : __dirname + '/screenshots';
         fs.mkdirSync(base, { recursive: true });
-        await p.screenshot({ path: base + '/' + name + '.png' });
+        await p.screenshot({ path: base + '/' + name + '.png', timeout: 30000 });
       }
     }
     await p.addStyleTag({ content: '*{transition:none!important}' });

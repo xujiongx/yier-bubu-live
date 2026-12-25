@@ -81,6 +81,10 @@ for (const file of ['yier.glb', 'bubu.glb']) {
   assert.ok(scene?.getObjectByProperty('isMesh', true), file + ' 缺少网格');
   const bounds = new Box3().setFromObject(scene, true);
   assert.ok(!bounds.isEmpty() && bounds.max.distanceTo(bounds.min) > 0, file + ' 尺寸无效');
+  const modelNodes = [];
+  scene.traverse((node) => modelNodes.push(node.name));
+  assert.ok(modelNodes.some((name) => name.includes('脸颊与额头')), file + ' 缺少三视图脸型模型');
+  assert.ok(modelNodes.filter((name) => name.includes('圆腮红')).length === 2, file + ' 缺少角色腮红');
   const clips = new Map();
   for (const clip of animations) {
     assert.ok(!clips.has(clip.name), file + ' 有重名动作 ' + clip.name);
