@@ -16,8 +16,7 @@ const now = () => performance.now() / 1000;
 export function friends(home, say, actors) {
   const { room, cups, table, leaves, needle } = home;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const spots = [g(room), g(room)],
-    custom = [null, null];
+  const spots = [g(room), g(room)];
   const shades = spots.map((a) => shadow(room, 0, 0.103, 0, 1.57, 1.22, 0.51));
   spots.forEach((a, i) => a.add(actors[i]));
   const love = heart(room, -0.4, 2.595, 0.68, 0.311);
@@ -35,8 +34,7 @@ export function friends(home, say, actors) {
     water = -99,
     walking = -99,
     danceStart = -99,
-    dancing = false,
-    duo = false;
+    dancing = false;
   function resetMotion(keepMoods = false) {
     if (!keepMoods) moods.fill(null);
     start = drink = walking = -99;
@@ -47,7 +45,7 @@ export function friends(home, say, actors) {
   function hug() {
     resetMotion();
     start = now();
-    say(duo ? '今天也要在一起！' : '抱一下，充满电！');
+    say('抱一下，充满电！');
   }
   function tea() {
     resetMotion();
@@ -58,24 +56,18 @@ export function friends(home, say, actors) {
     if (now() - drink < 4.5 || now() - start < 3.6 || now() - walking < 5.2) resetMotion();
     moods[i] = null;
     wave[i] = now();
-    say(custom[i] ? '欢迎回家！' : i ? '一起喝杯茶吧。' : '给你留了块饼干！');
+    say(i ? '一起喝杯茶吧。' : '给你留了块饼干！');
   }
-  // Each resident can play a different expression. An imported model only
-  // participates if it actually supplies a matching animation clip.
   function emote(tag, who, repeat) {
     const time = now();
-    const selected = [0, 1].filter((i) => (duo ? i === 0 : who === 'both' || String(i) === who));
+    const selected = [0, 1].filter((i) => who === 'both' || String(i) === who);
     const ready = selected.flatMap((i) => {
-      const duration = (custom[i] || actors[i]).performer?.duration(tag);
+      const duration = actors[i].performer?.duration(tag);
       return duration ? [{ i, duration }] : [];
     });
-    if (!ready.length) {
-      say('这位住客没有这个动作，可在「角色」中恢复一二和布布。');
-      return false;
-    }
+    if (!ready.length) return false;
     resetMotion(true);
     for (const { i, duration } of ready) moods[i] = { tag, time, duration, repeat };
-    if (ready.length < selected.length) say('只有一位住客有这个表情。');
     return true;
   }
   function waterPot() {
@@ -136,9 +128,8 @@ export function friends(home, say, actors) {
     for (let i = 0; i < 2; i++) {
       const root = spots[i],
         s = i ? 1 : -1,
-        a = t - wave[i],
-        pic = custom[i]?.userData.picture;
-      const model = custom[i] || actors[i];
+        a = t - wave[i];
+      const model = actors[i];
       const mood = moods[i];
       if (mood && !mood.repeat && t - mood.time >= mood.duration) moods[i] = null;
       const [tag, sec] = moods[i]
@@ -159,9 +150,9 @@ export function friends(home, say, actors) {
         root.name = tag;
         $('view').dataset[i ? 'right' : 'left'] = tag;
       }
-      const standing = duo ? -0.397 : -0.397 + s * 0.924;
+      const standing = -0.397 + s * 0.924;
       const travel = trip ? (reduced ? 0.24 : 1) * trail : 0;
-      const turn = duo ? 0 : close;
+      const turn = close;
       const greeting = tag === 'Wave' && !native ? Math.sin((a * pi) / 1.8) : 0;
       const fallback = native || reduced ? 0 : 1;
       const bob =
@@ -170,33 +161,33 @@ export function friends(home, say, actors) {
           0.087 * Math.abs(sway) +
           (trip ? 0.059 * Math.abs(Math.sin(7.85 * walkTime)) : 0));
       const hop = reduced ? 0 : 0.063 * close * (1 - close) * 4;
-      root.visible = !duo || i === 0;
+      root.visible = true;
       shades[i].visible = root.visible;
       root.position.set(
-        standing - s * turn * 0.33 + 0.099 * sway * fallback + (duo ? 0 : s * 0.091 * travel),
+        standing - s * turn * 0.33 + 0.099 * sway * fallback + s * 0.091 * travel,
         0.101 + bob + hop,
         0.669 - s * 0.173 * turn + 0.91 * travel,
       );
-      let yaw = duo ? 0.409 : lerp(0.371 - s * 0.076, 0.269 - s * 1.425, turn);
+      let yaw = lerp(0.371 - s * 0.076, 0.269 - s * 1.425, turn);
       if (trip && !reduced) {
-        const facing = (duo ? 0 : s * 0.1) - s * pi * pivot;
+        const facing = s * 0.1 - s * pi * pivot;
         yaw = lerp(lerp(yaw, facing, easeIn), yaw - s * 2 * pi, easeOut);
       }
       root.rotation.order = 'YXZ';
-      root.rotation.y = pic ? az : yaw;
+      root.rotation.y = yaw;
       root.rotation.z =
         s * 0.021 * close + 0.073 * Math.sin(10 * a) * greeting + sway * 0.132 * fallback;
-      root.rotation.x = pic ? -el * 0.57 : 0;
+      root.rotation.x = 0;
       shades[i].position.x = root.position.x;
       shades[i].position.z = root.position.z;
-      shades[i].scale.x = duo ? 1.7 : 1;
+      shades[i].scale.x = 1;
       const cup = cups[i],
         loc = homes[i];
-      const dx = duo ? s * 0.5 : Math.sin(root.rotation.y) * 0.574;
+      const dx = Math.sin(root.rotation.y) * 0.574;
       cup.position.set(
         lerp(loc[0], root.position.x + dx, reach),
         lerp(loc[1], 0.855 + 0.196 * sip, reach) + 1.19 * Math.sin(reach * pi),
-        lerp(loc[2], root.position.z + (duo ? 0.62 : Math.cos(root.rotation.y) * 0.62), reach) +
+        lerp(loc[2], root.position.z + Math.cos(root.rotation.y) * 0.62, reach) +
           0.55 * Math.sin(reach * pi),
       );
       cup.rotation.order = 'YXZ';
@@ -220,53 +211,6 @@ export function friends(home, say, actors) {
     }
     needle.position.x = 0.24 + (dancing ? 0.142 * Math.sin(t * 5) : 0);
   }
-  function dispose(a) {
-    if (!a) return;
-    a.performer?.dispose();
-    a.removeFromParent();
-    a.traverse((o) => {
-      o.geometry?.dispose();
-      if (o.material)
-        for (const m of [].concat(o.material)) {
-          for (let v of Object.values(m))
-            if (v?.isTexture) {
-              v.image?.close?.();
-              v.dispose();
-            }
-          m.dispose();
-        }
-    });
-  }
-  function swap() {
-    if (duo || !custom.every(Boolean)) return;
-    resetMotion();
-    custom.reverse();
-    custom.forEach((asset, i) => spots[i].add(asset));
-  }
-  function clean(i) {
-    if (!custom[i]) return;
-    dispose(custom[i]);
-    custom[i] = null;
-    spots[i].add(actors[i]);
-  }
-  function replace(slot, asset) {
-    resetMotion();
-    if (duo || slot === 2 || !asset) {
-      clean(0);
-      clean(1);
-    }
-    duo = slot === 2 && !!asset;
-    if (asset) {
-      const i = slot % 2;
-      clean(i);
-      actors[i].removeFromParent();
-      custom[i] = asset;
-      spots[i].add(asset);
-    }
-    $('tip').textContent = custom.some(Boolean)
-      ? '拖动环顾，点一点住客和家具'
-      : '拖动环顾，点一点一二和布布';
-  }
   return {
     tick,
     spots,
@@ -278,10 +222,5 @@ export function friends(home, say, actors) {
     waterPot,
     emote,
     stopEmotes: () => moods.fill(null),
-    isDuo: () => duo,
-    replace,
-    swap,
-    dispose,
-    getAsset: (slot) => (duo === (slot === 2) ? custom[slot % 2] : null),
   };
 }

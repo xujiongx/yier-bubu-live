@@ -808,15 +808,6 @@
           <circle cx="12" cy="12" r="5" fill="#ffcc87" /></svg
         ><span>特写</span>
       </button>
-      <button id="people" aria-label="角色与模型" title="角色与模型">
-        <svg style="stroke: var(--line)" viewBox="0 0 24 24">
-          <path
-            d="M4.5 10A4 4 0 1 1 10 5.1q2-.4 4 0A4 4 0 1 1 19.5 10C25 23-1 23 4.5 10Z"
-            fill="#ffc988"
-          />
-          <path d="M8.5 11.5v.5m7-.5v.5M11 14h2l-1 1Z" /></svg
-        ><span>角色</span>
-      </button>
     </div>
     <nav aria-label="小家互动">
       <button id="emotes" aria-expanded="false" aria-controls="moods">
@@ -897,54 +888,6 @@
     </section>
     <div id="notice" role="status"></div>
     <div id="tooltip" hidden></div>
-    <dialog id="picker" aria-labelledby="pickerTitle">
-      <button id="close" aria-label="关闭">×</button>
-      <h2 id="pickerTitle">邀请新住客</h2>
-      <p>同时选择两个文件，分别放在左右两边。只选一个文件时，放在下方选中的位置。</p>
-      <div class="slots">
-        <button class="slot" aria-pressed="true">左边</button
-        ><button class="slot" aria-pressed="false">右边</button
-        ><button class="slot" aria-pressed="false">双人合照</button>
-      </div>
-      <button id="drop">
-        <svg viewBox="0 0 24 24"><path d="M4 15v5h16v-5M12 15V3m-5 5 5-5 5 5" /></svg>选择或拖入 1–2
-        个文件<span>GLB、glTF 压缩包、PNG、JPG、WebP</span>
-      </button>
-      <output id="message" aria-live="polite">透明背景图片效果更好。</output>
-      <div id="edit" hidden>
-        朝向<input
-          type="range"
-          id="yaw"
-          min="-180"
-          max="180"
-          value="0"
-          aria-label="调整角色朝向"
-        /><span id="degrees">0°</span>
-      </div>
-      <div class="choices">
-        <label><input id="remember" type="checkbox" />在此浏览器记住角色</label>
-        <button id="swap" hidden>左右互换</button>
-      </div>
-      <button id="restore">恢复一二和布布</button>
-      <footer>
-        <div>下载一二和布布 · 每只模型含 12 个动作</div>
-        <div class="toyfiles">
-          <button id="yierDownload">
-            <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5" /></svg>一二
-          </button>
-          <button id="bubuDownload">
-            <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5" /></svg>布布
-          </button>
-        </div>
-        <a href="reference.html">查看参考图册</a>　·　<a
-          href="https://github.com/RedIce007/YIERBUBU"
-          target="_blank"
-          rel="noopener noreferrer"
-          >参考项目 RedIce007/YIERBUBU ↗</a
-        >
-      </footer>
-      <input id="file" type="file" multiple accept=".glb,.zip,.png,.jpg,.jpeg,.webp" hidden />
-    </dialog>
     <div id="fallback" hidden class="bubble">
       这个浏览器无法显示 3D 场景。请启用硬件加速后刷新，或用支持 WebGL 2 的浏览器打开。
     </div>

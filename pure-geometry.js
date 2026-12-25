@@ -1,7 +1,10 @@
 // Parametric meshes shared by the characters, clothes and miniature set.
 'use strict';
-window.Toy = (() => {
-  const T = THREE,
+import * as THREE_NS from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+export const Toy = (() => {
+  const T = { ...THREE_NS, RoundedBoxGeometry },
     PI = Math.PI,
     TAU = 2 * PI,
     v = (...a) => new T.Vector3(...a);
@@ -304,3 +307,5 @@ window.Toy = (() => {
     canvasTex,
   };
 })();
+
+export default Toy;

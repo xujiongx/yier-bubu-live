@@ -1,3 +1,5 @@
+import { Toy } from './pure-geometry.js';
+
 'use strict';
 (() => {
   const { TAU, group, contour, matte, felt, ball, tube, ring, loft, surface, forward, heart } = Toy;
@@ -94,6 +96,10 @@
   }
   function makeMouth(b) {
     const h = b.head;
+    b.pout = group(h, 0, 0, 0, '嘟嘴');
+    patch(b.pout, ink, 0, 0.56, 0.063, 0.071, 0.006, 0.014);
+    patch(b.pout, matte('#ff9490'), 0, 0.557, 0.035, 0.04, 0.022, 0.008);
+    b.pout.visible = false;
     b.smile = group(h, 0, 0, 0, '小弯嘴');
     stroke(
       b.smile,
@@ -143,6 +149,8 @@
     contour(loft(h, b.fur, faceProfile, roundness, 80, 60), 0.022, 0.193).name = '脸颊与额头';
     b.eyes = [];
     b.ears = [];
+    b.flush = group(h, 0, 0, 0, '害羞');
+    b.flush.visible = false;
     for (const side of [-1, 1]) {
       const ear = group(h, 0.701 * side, 1.546, -0.043, '耳朵');
       ear.rotation.y = side * 0.22;
@@ -163,6 +171,15 @@
         0.003,
       );
       blush.name = '圆腮红';
+      for (let k = -1; k <= 1; k++) {
+        const center = 0.658 * side + k * 0.068;
+        const slash = [-1, 0, 1].map((u) => {
+          const x = center + u * 0.019,
+            y = 0.375 + u * (k ? 0.047 : 0.063);
+          return [x, y, depth(x, y) + 0.015];
+        });
+        tube(b.flush, '#ed7272', slash, 0.012, false, 6, 8).castShadow = false;
+      }
       makeEyes(b, side);
     }
     makeMouth(b);
@@ -247,6 +264,12 @@
     for (let i = 0; i < 3; i++)
       b.hearts.push(heart(b.effects, matte(i === 1 ? '#ff828d' : '#ff405c', 0.38), 0, 0, 0, 0.1));
     b.effects.visible = false;
+    b.sparkles = group(b.root, 0, 0, 0, '拍掌星光');
+    b.sparkles.visible = false;
+    for (let i = 0; i < 3; i++) {
+      const spark = Toy.star(b.sparkles, i === 1 ? '#ff9171' : '#ffc331', 0, 0, 0, 1, 0.48);
+      spark.castShadow = false;
+    }
     b.heart = contour(heart(b.body, felt('#ff5f72'), 0, 0.748, 0.776, 0.32), 0.012);
     b.heart.visible = false;
     b.bib = group(b.body, 0, 1.132, 0, '小领结');
@@ -257,3 +280,5 @@
   }
   Object.assign(Toy, { makeBear, depth, bodyProfile });
 })();
+
+export { Toy };

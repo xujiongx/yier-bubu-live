@@ -2,7 +2,7 @@ import * as T from 'three';
 import { buildRoom } from './room.js';
 import { friends } from './friends.js';
 import { clamp } from './shapes.js';
-import { installPicker, residents } from './models.js';
+import { createPureResidents } from './code-actors.js';
 const $ = (id) => document.getElementById(id),
   canvas = $('view');
 let toastKey;
@@ -24,7 +24,7 @@ async function run() {
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(-5, 5, 5, -5, 0.1, 100);
   const home = buildRoom(scene),
-    bears = friends(home, say, await residents());
+    bears = friends(home, say, createPureResidents());
   const { room, win, sofa, clock, frame, lamp, plant, table, radio } = home;
   let az = 0.516,
     el = 0.492,
@@ -119,7 +119,6 @@ async function run() {
     if (!tray.hidden) return hideMoods(true);
     tray.hidden = false;
     emotes.setAttribute('aria-expanded', 'true');
-    $('target').hidden = bears.isDuo();
     tray.querySelector('[data-clip]').focus({ preventScroll: true });
   };
   for (const btn of tray.querySelectorAll('[data-clip]')) {
@@ -139,7 +138,6 @@ async function run() {
   document.addEventListener('focusin', (e) => {
     if (!tray.hidden && !tray.contains(e.target) && !emotes.contains(e.target)) hideMoods();
   });
-  installPicker(bears, say);
   function capture() {
     renderer.render(scene, camera);
     const out = document.createElement('canvas');
@@ -271,7 +269,6 @@ async function run() {
     { passive: false },
   );
   window.addEventListener('keydown', (e) => {
-    if ($('picker').open) return;
     if (!tray.hidden) {
       if (e.key === 'Escape') hideMoods(true);
       return;
