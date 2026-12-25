@@ -1,12 +1,17 @@
 {
   "name": "yier-bubu-live",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build.cjs"
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "0.170.0"
   },
   "devDependencies": {
-    "three": "0.170.0",
-    "esbuild": "0.25.11"
+    "vite": "4.5.14"
   }
 }

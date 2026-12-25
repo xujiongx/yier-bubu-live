@@ -9,7 +9,7 @@ import {
   flower,
   honey,
   cream,
-} from './shapes.js';
+} from '../scene/shapes.js';
 
 const $ = (id) => document.getElementById(id);
 const now = () => performance.now() / 1000;

@@ -1,8 +1,9 @@
 import * as T from 'three';
-import { buildRoom } from './room.js';
-import { friends } from './friends.js';
-import { clamp } from './shapes.js';
-import { createPureResidents } from './code-actors.js';
+import './styles/index.css';
+import { buildRoom } from './scene/room.js';
+import { friends } from './interactions/friends.js';
+import { clamp } from './scene/shapes.js';
+import { createPureResidents } from './characters/code-actors.js';
 const $ = (id) => document.getElementById(id),
   canvas = $('view');
 let toastKey;
