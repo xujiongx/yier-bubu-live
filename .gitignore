@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Packaged copies of the playable page
+*.zip
+一二布布的小家.html
+
+# Optional frame captures from live-test --frames
+frames/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db

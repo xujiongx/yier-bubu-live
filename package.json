@@ -1,0 +1,16 @@
+{
+  "name": "yier-bubu-live",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node bake.mjs && node build.cjs",
+    "stickers": "node labels.mjs && node build.cjs",
+    "test": "node motion-test.mjs && node test.cjs && node live-test.cjs",
+    "preview": "node live-test.cjs --preview"
+  },
+  "devDependencies": {
+    "three": "0.170.0",
+    "esbuild": "0.25.11",
+    "playwright-core": "1.56.1"
+  }
+}
