@@ -211,10 +211,11 @@ export function buildRoom(scene) {
       0.042,
     );
   const table = g(room, 2.446, 0.003, 1.544);
-  shadow(table, 0, 0, 0, 2.37, 1.89);
-  for (let i = 0; i < 3; i++)
+  const legs = g(table);
+  shadow(legs, 0, 0, 0, 2.37, 1.89);
+  const supports = Array.from({ length: 3 }, (_, i) =>
     cyl(
-      table,
+      legs,
       wood,
       0.51 * Math.cos((2 * pi * i) / 3),
       0.345,
@@ -222,11 +223,34 @@ export function buildRoom(scene) {
       0.073,
       0.105,
       0.69,
-    );
+    ),
+  );
+  // Each foot follows the rug edge independently while the top stays level.
+  function fitLegs(lower) {
+    legs.position.y = lower;
+    legs.scale.y = 1 - lower / 0.69;
+    const angle = table.rotation.y;
+    for (const leg of supports) {
+      const { x, z } = leg.position;
+      const dx = table.position.x + x * Math.cos(angle) + z * Math.sin(angle) - rug.position.x;
+      const dz = table.position.z + z * Math.cos(angle) - x * Math.sin(angle) - rug.position.z;
+      const radius = Math.hypot(dx, dz / rug.scale.z);
+      const ground = 0.003 + 0.091 * (1 - T.MathUtils.smoothstep(radius, 2.14, 2.55));
+      const length = (table.position.y + 0.69 - ground) / legs.scale.y;
+      leg.scale.y = length / 0.69;
+      leg.position.y = 0.69 - length / 2;
+    }
+  }
   cyl(table, oak, 0, 0.672, 0, 0.82, 0.78, 0.16);
   ball(table, 0xffcf8a, 0, 0.751, 0, 0.825, 0.067, 0.825);
   const cups = [cup(room, cream), cup(room, coral)];
-  const cookie = g(table, 0.279, 0.815, 0.32);
+  const saucers = cups.map(() => {
+    const saucer = g(table);
+    cyl(saucer, cream, 0, -0.015, 0, 0.23, 0.19, 0.03);
+    ring(saucer, 0xf0bc7c, 0, 0.001, 0, 0.217, 0.009).rotation.x = pi / 2;
+    return saucer;
+  });
+  const cookie = g(table, 0, 0.814, 0.308);
   cyl(cookie, cream, 0, 0.023, 0, 0.23, 0.197, 0.045);
   for (let i = 0; i < 3; i++) {
     cyl(cookie, 0xcf8041, 0.01 * Math.cos(i), 0.077 + i * 0.068, 0, 0.156, 0.16, 0.063);
@@ -283,5 +307,19 @@ export function buildRoom(scene) {
     minute.rotation.z = (-d.getMinutes() * pi) / 30;
     hour.rotation.z = (-(d.getHours() + d.getMinutes() / 60) * pi) / 6;
   }
-  return { room, win, sofa, clock, frame, table, cups, lighting, clockTick, ...deco };
+  return {
+    room,
+    win,
+    sofa,
+    clock,
+    frame,
+    table,
+    legs,
+    fitLegs,
+    saucers,
+    cups,
+    lighting,
+    clockTick,
+    ...deco,
+  };
 }

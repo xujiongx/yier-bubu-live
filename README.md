@@ -5,6 +5,7 @@
 ## 功能
 
 - 一二和布布使用 src/characters/ 中的程序化几何和动作代码生成。
+- 一二穿草莓背带裙，布布穿星星背带裤。服装在 src/characters/outfit.js 中生成，袖口随手臂弯曲。
 - 支持打招呼、散步、喝茶、拥抱、跳舞、昼夜切换和表情动作。
 - 房间与家具位于 src/scene/，交互控制位于 src/interactions/。
 - public/reference-faces/ 保存参考表情素材，reference.html 是独立的本地图册。
@@ -15,6 +16,11 @@
 
     npm install
     npm run dev
+
+运行角色动作回归测试，检查拥抱间距、握杯位置、动作中断和表情切换
+
+    npm test
+    REDUCED=1 npm test
 
 构建生产版本并查看构建结果
 

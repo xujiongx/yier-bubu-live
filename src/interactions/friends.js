@@ -1,7 +1,9 @@
+import { durations } from '../characters/code-actors.js';
+import { pose } from '../characters/pure-motion.js';
+import { placePair, teaService } from '../characters/pair-motion.js';
 import {
   group as g,
   pi,
-  lerp,
   smoothstep,
   shadow,
   ball,
@@ -14,12 +16,13 @@ import {
 const $ = (id) => document.getElementById(id);
 const now = () => performance.now() / 1000;
 export function friends(home, say, actors) {
-  const { room, cups, table, leaves, needle } = home;
+  const { room, cups, leaves, needle } = home;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const spots = [g(room), g(room)];
   const shades = spots.map((a) => shadow(room, 0, 0.103, 0, 1.57, 1.22, 0.51));
-  spots.forEach((a, i) => a.add(actors[i]));
+  spots.forEach((a, i) => a.add(actors[i].root));
   const love = heart(room, -0.4, 2.595, 0.68, 0.311);
+  for (const part of love.children) part.castShadow = false;
   const drops = Array.from({ length: 11 }, () =>
     ball(room, 0x55d4fb, 0, 0, 0, 0.047, 0.099, 0.047),
   );
@@ -28,171 +31,152 @@ export function friends(home, say, actors) {
     flower(leaves, -0.22, 0.797, 0.425, 0.136, cream),
   ];
   const moods = [null, null];
-  let wave = [-99, -99],
-    start = -99,
-    drink = -99,
-    water = -99,
-    walking = -99,
-    danceStart = -99,
-    dancing = false;
+  const wave = [-99, -99];
+  const serveTea = teaService(home);
+  let water = -99;
+  let action = null;
+  let returning = null;
+
+  function showAction(tag) {
+    const dancing = tag === 'Dance';
+    $('walk').setAttribute('aria-pressed', String(tag === 'Walk'));
+    $('dance').setAttribute('aria-pressed', String(dancing));
+    $('dance').querySelector('span').textContent = dancing ? '休息' : '跳舞';
+  }
+
+  // Reuse the contact poses on the way out. Even on a rapid sequence of
+  // clicks, cups reach their saucers and both bears let go before moving on.
   function resetMotion(keepMoods = false) {
+    const time = now();
+    if (action && action.tag !== 'Dance' && !reduced) {
+      const { tag, start } = action;
+      const elapsed = time - start;
+      const duration = durations[tag];
+      const remaining = Math.min(elapsed, duration - elapsed);
+      if (remaining > 0) {
+        const rate = tag === 'Tea' ? 4.2 : 3.6;
+        returning = { tag, until: time + remaining / rate, rate, reverse: elapsed < duration / 2 };
+      }
+    }
+    action = null;
     if (!keepMoods) moods.fill(null);
-    start = drink = walking = -99;
-    $('walk').setAttribute('aria-pressed', 'false');
     wave.fill(-99);
-    setDance(false);
+    showAction(null);
+    return Math.max(time, returning?.until ?? 0);
+  }
+  function play(tag) {
+    const start = resetMotion();
+    action = { tag, start };
+    showAction(tag);
   }
   function hug() {
-    resetMotion();
-    start = now();
-    say('抱一下，充满电！');
+    if (action?.tag === 'Hug') return;
+    play('Hug');
+    say('抱一下，充满电！', { announceOnly: true });
   }
   function tea() {
-    resetMotion();
-    drink = now();
+    if (action?.tag === 'Tea') return;
+    play('Tea');
     say('一人一杯，饼干分着吃。');
   }
   function greet(i) {
-    if (now() - drink < 4.5 || now() - start < 3.6 || now() - walking < 5.2) resetMotion();
+    if (action && action.tag !== 'Dance') resetMotion();
     moods[i] = null;
-    wave[i] = now();
+    wave[i] = Math.max(now(), returning?.until ?? 0);
     say(i ? '一起喝杯茶吧。' : '给你留了块饼干！');
   }
   function emote(tag, who, repeat) {
-    const time = now();
     const selected = [0, 1].filter((i) => who === 'both' || String(i) === who);
-    const ready = selected.flatMap((i) => {
-      const duration = actors[i].performer?.duration(tag);
-      return duration ? [{ i, duration }] : [];
-    });
-    if (!ready.length) return false;
-    resetMotion(true);
-    for (const { i, duration } of ready) moods[i] = { tag, time, duration, repeat };
+    const duration = durations[tag];
+    if (!duration || !selected.length) return false;
+    const time = resetMotion(true);
+    for (const i of selected) moods[i] = { tag, time, duration, repeat };
     return true;
   }
   function waterPot() {
     water = now();
     say('花开啦！');
   }
-  function setDance(on) {
-    dancing = on;
-    if (on) danceStart = now();
-    $('dance').setAttribute('aria-pressed', String(on));
-    $('dance').querySelector('span').textContent = on ? '休息' : '跳舞';
-  }
   function dance() {
-    const ready = !dancing;
-    resetMotion();
-    setDance(ready);
-    say(ready ? '一起摇摇摆摆！' : '歇一会儿吧。');
+    if (action?.tag === 'Dance') {
+      resetMotion();
+      say('歇一会儿吧。');
+    } else {
+      play('Dance');
+      say('一起摇摇摆摆！');
+    }
   }
   function walk() {
-    const active = walking >= 0;
-    resetMotion();
-    if (active) {
+    if (action?.tag === 'Walk') {
+      resetMotion();
       say('回到地毯上啦。');
-      return;
+    } else {
+      play('Walk');
+      say('在家里散散步吧！');
     }
-    walking = now();
-    $('walk').setAttribute('aria-pressed', 'true');
-    say('在家里散散步吧！');
   }
-  const homes = [
-    [table.position.x - 0.315, 0.819, table.position.z + 0.109],
-    [table.position.x + 0.158, 0.819, table.position.z - 0.316],
-  ];
-  function tick(t, az, el) {
-    const age = t - start,
-      close = smoothstep(Math.min(age, 3.6 - age), 0.01, 0.84),
-      q = t - water;
-    const teaTime = t - drink,
-      edge = Math.min(teaTime, 4.5 - teaTime);
-    const reach = smoothstep(edge, 0.13, 1.04),
-      sip = smoothstep(edge, 1.12, 1.8);
-    const walkTime = t - walking,
-      danceTime = t - danceStart;
-    if (walking >= 0 && walkTime >= 5.2) {
-      walking = -99;
-      $('walk').setAttribute('aria-pressed', 'false');
+  function currentAction(t) {
+    if (returning && t < returning.until) {
+      const { tag, until, reverse, rate } = returning;
+      const remaining = (until - t) * rate;
+      return [tag, reverse ? remaining : durations[tag] - remaining];
     }
-    const trip = walking >= 0;
-    const trail = smoothstep(walkTime, 0.44, 2.04) - smoothstep(walkTime, 3.1, 4.7);
-    const pivot = smoothstep(walkTime, 2.04, 3.1);
-    const easeIn = smoothstep(walkTime, 0, 0.44),
-      easeOut = smoothstep(walkTime, 4.7, 5.2);
-    const sway = dancing ? Math.sin((danceTime * pi) / 0.6) : 0;
-    love.visible = close > 0.06;
-    love.scale.setScalar(close * (0.306 + 0.029 * Math.sin(7 * t)));
-    love.position.y = 2.618 + 0.098 * Math.sin(t * 4);
+    returning = null;
+    if (action) {
+      const elapsed = Math.max(0, t - action.start);
+      if (action.tag === 'Dance' || elapsed < durations[action.tag]) return [action.tag, elapsed];
+      action = null;
+      showAction(null);
+    }
+    return ['Idle', 0];
+  }
+  function tick(t, az) {
+    const q = t - water;
+    const active = currentAction(t);
+    const [name, elapsed] = active;
+    const dancing = name === 'Dance';
+    const trip = name === 'Walk';
+    const walkTime = trip ? elapsed : 0;
+    const homes = serveTea(name === 'Tea' ? elapsed : 0);
+    const pair = placePair(spots, name === 'Hug' ? elapsed : 0, reduced);
+    const travel = trip
+      ? (reduced ? 0.19 : 0.84) *
+        (smoothstep(walkTime, 0, 2.43) - smoothstep(walkTime, 2.7, durations.Walk))
+      : 0;
+    const turn =
+      trip && !reduced
+        ? smoothstep(walkTime, 1.97, 2.89) - smoothstep(walkTime, 4.49, durations.Walk)
+        : 0;
+    love.visible = pair.hold > 0;
+    love.scale.setScalar(pair.hold * (0.224 + 0.018 * Math.sin(7 * t)));
+    love.position.set(-0.397, 3.372 + 0.035 * Math.sin(t * 4), 0.79);
     love.rotation.y = az;
     for (let i = 0; i < 2; i++) {
       const root = spots[i],
-        s = i ? 1 : -1,
         a = t - wave[i];
-      const model = actors[i];
       const mood = moods[i];
       if (mood && !mood.repeat && t - mood.time >= mood.duration) moods[i] = null;
-      const [tag, sec] = moods[i]
-        ? [mood.tag, Math.max(0, t - mood.time)]
-        : a >= 0 && a < 1.8
-          ? ['Wave', a]
-          : trip
-            ? ['Walk', walkTime]
-            : dancing
-              ? ['Dance', danceTime]
-              : age >= 0 && age < 3.6
-                ? ['Hug', age]
-                : teaTime >= 0 && teaTime < 4.5
-                  ? ['Tea', teaTime]
-                  : ['Idle', 0];
-      const native = model.performer?.update(tag, sec, t + i * 1.6, t, reduced);
+      let [tag, sec] = active;
+      if (!returning) {
+        if (moods[i]) {
+          tag = mood.tag;
+          sec = Math.max(0, t - mood.time);
+        } else if (a >= 0 && a < durations.Wave) {
+          tag = 'Wave';
+          sec = a;
+        }
+      }
+      root.position.x -= 0.235 * travel;
+      root.position.z += travel;
+      root.rotation.y -= pi * turn;
       if (root.name !== tag) {
         root.name = tag;
         $('view').dataset[i ? 'right' : 'left'] = tag;
       }
-      const standing = -0.397 + s * 0.924;
-      const travel = trip ? (reduced ? 0.24 : 1) * trail : 0;
-      const turn = close;
-      const greeting = tag === 'Wave' && !native ? Math.sin((a * pi) / 1.8) : 0;
-      const fallback = native || reduced ? 0 : 1;
-      const bob =
-        fallback *
-        (0.132 * greeting +
-          0.087 * Math.abs(sway) +
-          (trip ? 0.059 * Math.abs(Math.sin(7.85 * walkTime)) : 0));
-      const hop = reduced ? 0 : 0.063 * close * (1 - close) * 4;
-      root.visible = true;
-      shades[i].visible = root.visible;
-      root.position.set(
-        standing - s * turn * 0.33 + 0.099 * sway * fallback + s * 0.091 * travel,
-        0.101 + bob + hop,
-        0.669 - s * 0.173 * turn + 0.91 * travel,
-      );
-      let yaw = lerp(0.371 - s * 0.076, 0.269 - s * 1.425, turn);
-      if (trip && !reduced) {
-        const facing = s * 0.1 - s * pi * pivot;
-        yaw = lerp(lerp(yaw, facing, easeIn), yaw - s * 2 * pi, easeOut);
-      }
-      root.rotation.order = 'YXZ';
-      root.rotation.y = yaw;
-      root.rotation.z =
-        s * 0.021 * close + 0.073 * Math.sin(10 * a) * greeting + sway * 0.132 * fallback;
-      root.rotation.x = 0;
+      const hop = pose(actors[i], tag, sec, t, reduced, pair, cups[i], homes[i]);
       shades[i].position.x = root.position.x;
       shades[i].position.z = root.position.z;
-      shades[i].scale.x = 1;
-      const cup = cups[i],
-        loc = homes[i];
-      const dx = Math.sin(root.rotation.y) * 0.574;
-      cup.position.set(
-        lerp(loc[0], root.position.x + dx, reach),
-        lerp(loc[1], 0.855 + 0.196 * sip, reach) + 1.19 * Math.sin(reach * pi),
-        lerp(loc[2], root.position.z + Math.cos(root.rotation.y) * 0.62, reach) +
-          0.55 * Math.sin(reach * pi),
-      );
-      cup.rotation.order = 'YXZ';
-      cup.rotation.y = (i ? 0 : pi) + root.rotation.y * reach;
-      cup.rotation.x = (i ? -1 : 1) * 0.223 * sip;
+      shades[i].material.opacity = 0.51 - hop;
     }
     for (let [i, d] of drops.entries()) {
       let f = (q - i * 0.092) / 0.686;

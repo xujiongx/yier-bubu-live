@@ -7,10 +7,11 @@ import { createPureResidents } from './characters/code-actors.js';
 const $ = (id) => document.getElementById(id),
   canvas = $('view');
 let toastKey;
-function say(msg) {
+function say(msg, { announceOnly = false } = {}) {
   clearTimeout(toastKey);
   $('notice').textContent = msg;
-  $('notice').classList.add('show');
+  $('notice').classList.toggle('show', !announceOnly);
+  if (announceOnly) return;
   toastKey = setTimeout(() => $('notice').classList.remove('show'), 2100);
 }
 async function run() {

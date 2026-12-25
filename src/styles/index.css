@@ -625,6 +625,7 @@
         gap: 15px;
         font-size: 14px;
         margin-bottom: 9px;
+        flex-wrap: wrap;
       }
       .options label {
         cursor: pointer;
@@ -690,14 +691,28 @@
         padding: 4px 2px 6px;
         border-radius: 17px;
       }
-      .faces b {
-        width: min(72px, 13.7vw);
-        aspect-ratio: 1;
-        background: radial-gradient(circle at 32% 27%, #fff4de 0 8%, transparent 9%), linear-gradient(145deg, #f5c78f, #e89b79);
+      .face-parts {
+        position: absolute;
+        width: 0;
+        height: 0;
       }
-      #moods:has([value='both']:checked) .faces button:nth-child(even) b,
-      #moods:has([value='1']:checked) .faces b {
-        background-position-y: bottom;
+      .face-icon {
+        --fur: #fffdfb;
+        --ear: #502720;
+        --blush: #ffb5af;
+        color: #4b251f;
+        stroke: none;
+        width: min(72px, 100%);
+        height: auto;
+        aspect-ratio: 1;
+        display: block;
+        flex: none;
+      }
+      #moods:has([value='both']:checked) .faces button:nth-child(even) .face-icon,
+      #moods:has([value='1']:checked) .face-icon {
+        --fur: #e6ac8f;
+        --ear: var(--fur);
+        --blush: #ffcb83;
       }
       @media (min-width: 741px) and (max-width: 870px) {
         nav button {
@@ -739,8 +754,8 @@
           bottom: 65px;
           padding: 9px 13px;
         }
-        .faces b {
-          width: min(55px, 15vh);
+        .face-icon {
+          width: min(55px, 15vh, 100%);
         }
       }
       @media (max-height: 510px) and (orientation: landscape) and (max-width: 630px) {
