@@ -21,7 +21,16 @@ globalThis.document = {
 const home = buildRoom(group());
 const { room, table, cups } = home;
 const actors = createPureResidents();
-const pair = friends(home, () => {}, actors);
+let speech = null;
+const sound = {
+  speechAt: () => speech,
+  perform() {},
+  setDancing() {},
+  stop() {
+    speech = null;
+  },
+};
+const pair = friends(home, () => {}, actors, sound);
 pair.tick(0, 0.303);
 room.updateMatrixWorld();
 const tableOrigin = table.position.clone();
@@ -269,6 +278,58 @@ assert.ok(pair.emote('Wow', '1', true));
 advance(600, 'Shy', 'Wow');
 pair.stopEmotes();
 advance(500);
+
+// 走完整动画帧，检查每只熊始终只有一个口型，音量和台词进度都能改变嘴形。
+function checkMouths(left, right) {
+  const shapes = ['mouth', 'smile', 'sip', 'roundMouth', 'frown', 'pout'];
+  const visible = actors.map((b) => shapes.filter((shape) => b[shape].visible));
+  assert.deepEqual(visible, [[left], [right]], `Unexpected mouths at ${ms} ms`);
+}
+const restingMouths = actors.map((b) => b.mouth.matrix.clone());
+speech = { index: 0, open: 0.9, time: 0.12 };
+advance(16);
+checkMouths('mouth', 'smile');
+const wideHeight = actors[0].mouth.scale.y;
+speech = { index: 0, open: 0.4, time: 0.12 };
+advance(16);
+checkMouths('pout', 'smile');
+speech = { index: 0, open: 0.4, time: 0.3 };
+advance(16);
+checkMouths('mouth', 'smile');
+assert.ok(actors[0].mouth.scale.y < wideHeight);
+speech = { index: 1, open: 0.8, time: 0.1 };
+advance(16);
+checkMouths('smile', 'mouth');
+assert.deepEqual(actors[0].mouth.matrix, restingMouths[0]);
+speech = { index: 1, open: 0.04, time: 0.4 };
+advance(16);
+checkMouths('smile', 'smile');
+speech = null;
+advance(16);
+checkMouths('smile', 'smile');
+assert.deepEqual(actors[1].mouth.matrix, restingMouths[1]);
+
+// 说话时保留生气的眉毛，停顿时恢复表情，喝茶时杯沿处始终保留抿嘴。
+assert.ok(pair.emote('Pout', '1', false));
+speech = { index: 1, open: 0.9, time: 0.5 };
+advance(500, 'Idle', 'Pout');
+checkMouths('smile', 'mouth');
+assert.ok(actors[1].brows.visible);
+speech = null;
+advance(16, 'Idle', 'Pout');
+checkMouths('smile', 'frown');
+assert.ok(actors[1].brows.visible);
+pair.stopEmotes();
+advance(500);
+assert.ok(!actors[1].brows.visible);
+pair.tea();
+speech = { index: 0, open: 0.9, time: 0.2 };
+advance(2250, 'Tea');
+checkMouths('sip', 'sip');
+speech = null;
+advance(2500);
+checkTable();
+
 const issues = [...overlaps].map(
   ([key, frame]) => `${key} at ${frame.ms} ms, gap ${frame.gap.toFixed(4)}`,
 );

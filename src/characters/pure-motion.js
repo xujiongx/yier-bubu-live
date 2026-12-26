@@ -7,15 +7,33 @@ const { lerp, smoothstep } = MathUtils;
 const TAU = 2 * PI;
 const target = new Vector3();
 
-function face(b, pose, clock) {
-  const blink = (clock + 1.39 * b.index) % 4.24;
-  const lid = pose.eyes === 'opened' && blink > 4.12 ? 'asleep' : pose.eyes;
-  for (const eye of b.eyes) {
+function face(b, pose, clock, speech) {
+  const distance = abs(((clock + 1.39 * b.index) % 4.241) - 4.03);
+  const blink = 1 - smoothstep(distance, 0, 0.114);
+  for (const [i, eye] of b.eyes.entries()) {
+    const shut = pose.eyes === 'opened' && (blink > 0.83 || pose.wink === i);
+    const lid = shut ? 'closed' : pose.eyes;
+    eye.opened.scale.y = 1 - 0.9 * blink;
     for (const key in eye) eye[key].visible = key === lid;
   }
-  for (const key of ['mouth', 'smile', 'sip', 'roundMouth', 'frown'])
-    b[key].visible = key === pose.mouth;
   b.flush.visible = pose.flush;
+  b.brows.visible = pose.mouth === 'frown';
+
+  // Only the speaker changes mouth shape. A raised cup keeps the lips on the rim.
+  let mouth = pose.mouth;
+  if (speech && mouth !== 'sip') {
+    const { open, time } = speech;
+    const round = open > 0.13 && open < 0.75 && sin(12.5 * time) > 0.8;
+    mouth = open < 0.085 ? (b.brows.visible ? 'frown' : 'smile') : round ? 'pout' : 'mouth';
+    const height = 0.33 + 0.78 * open;
+    b.mouth.scale.set(0.83 + 0.22 * open, height, 1);
+    b.mouth.position.set(0, 0.589 * (1 - height), 0.004);
+  } else {
+    b.mouth.scale.setScalar(1);
+    b.mouth.position.set(0, 0, 0);
+  }
+  for (const key of ['mouth', 'smile', 'sip', 'roundMouth', 'frown', 'pout'])
+    b[key].visible = key === mouth;
 }
 
 function effects(b, p, phase) {
@@ -50,17 +68,21 @@ function legs(b, p) {
   for (const [j, leg] of b.legs.entries()) {
     const { side, hip, thigh, foot } = leg;
     const up = j === lift ? step : 0;
-    hip.position.set(side * (0.309 + 0.276 * seat), 0.435 - 0.103 * seat + 0.05 * up, 0.299 * seat);
-    hip.rotation.z = side * (0.041 + 0.17 * seat + 0.13 * up);
-    thigh.scale.set(0.217 - 0.038 * seat, 0.209 - 0.036 * seat, 0.225 + 0.041 * seat);
+    hip.position.set(
+      side * lerp(0.345, 0.616, seat),
+      0.435 - 0.103 * seat + 0.05 * up,
+      (b.white ? 0.471 : 0.327) * seat,
+    );
+    hip.rotation.z = side * (0.041 + 0.204 * p.hop + 0.17 * seat + 0.13 * up);
+    thigh.scale.set(lerp(0.192, 0.179, seat), 0.209 - 0.036 * seat, 0.225 + 0.041 * seat);
     thigh.position.set(-side * 0.054 * seat, -0.123, -0.047 * seat + 0.079 * side * stride);
     foot.rotation.x = -0.27 * seat - 0.23 * side * stride - 0.37 * up;
     foot.position.set(
       side * 0.066 * seat,
-      -0.236 + 0.115 * seat + 0.07 * up,
+      -0.236 + 0.095 * seat + 0.07 * up,
       0.039 + 0.219 * seat + 0.2 * side * stride + 0.115 * up,
     );
-    foot.scale.set(1 - 0.18 * seat, 1, 1 - 0.16 * seat);
+    foot.scale.set(lerp(0.88, 0.82, seat), 1, 1 - 0.16 * seat);
   }
 }
 
@@ -73,14 +95,19 @@ function solo(b, p, tag, phase, reduced) {
   const outer = b.arms[b.index];
   switch (tag) {
     case 'Wave': {
-      p.tilt = side * 0.075 * strength;
+      const k = reduced ? 0 : sin(angle * 1.53);
+      const l = reduced ? 0 : sin(angle * 0.764);
+      p.tilt = (side * 0.072 + 0.028 * l) * strength;
+      p.roll = -0.018 * side * strength;
+      p.nod = -0.038 + 0.042 * l;
+      p.hop = reduced ? 0 : 0.028 * (1 + l) * strength;
+      if (l > 0.82 && k < -0.24) p.wink = b.index;
       p.mouth = 'mouth';
-      outer.shoulder.x += side * 0.052 * strength;
-      outer.palm.lerp(
-        target.set(side * (1.116 + 0.055 * beat), 1.195 + 0.162 * beat, 0.43),
-        strength,
-      );
-      outer.bend.set(side * 0.045 * strength, -0.084 * strength, 0);
+      target.set(side * (0.948 - 0.056 * k), 0.267 + 0.348 * k, 0.213 + 0.072 * l).normalize();
+      outer.shoulder.y = lerp(outer.shoulder.y, 0.944 - 0.045 * target.y, strength);
+      outer.shoulder.z = lerp(outer.shoulder.z, 0.127, strength);
+      outer.palm.lerp(target.multiplyScalar(0.507 * 1.075).add(outer.shoulder), strength);
+      outer.bend.set(side * 0.045 * strength, -0.045 * strength, 0);
       break;
     }
     case 'Dance': {
@@ -128,7 +155,7 @@ function solo(b, p, tag, phase, reduced) {
       p.hop = reduced ? 0 : 0.043 * (1 - clap);
       for (const { side: s, shoulder, palm, bend } of b.arms) {
         shoulder.set(s * 0.476, 0.881, 0.315);
-        palm.set(s * (0.625 - 0.449 * clap), 0.792, 0.877 + 0.061 * clap);
+        palm.set(s * (0.625 - 0.455 * clap), 0.792, 0.877 + 0.061 * clap);
         bend.set(s * 0.057, -0.072, 0.055);
       }
       break;
@@ -200,7 +227,7 @@ function solo(b, p, tag, phase, reduced) {
   }
 }
 
-export function pose(b, tag, elapsed, clock, reduced, pair, cup, home) {
+export function pose(b, tag, elapsed, clock, reduced, pair, cup, home, speech) {
   // Only blend free gestures. The paired actions already animate their own
   // contact and release, so their timing must stay locked to the props.
   if (b.lastPose && b.lastPose.tag !== tag && !reduced) {
@@ -216,10 +243,14 @@ export function pose(b, tag, elapsed, clock, reduced, pair, cup, home) {
   }
   const breath = reduced ? 0 : sin(2.41 * clock + b.index * 1.08);
   const phase = tag === 'Idle' ? 0 : (elapsed / durations[tag]) % 1;
+  const seat = tag === 'Tea' ? smoothstep(Math.min(elapsed, durations.Tea - elapsed), 0, 0.6) : 0;
+  const drop = lerp(0.038, 0.15, seat);
+  b.body.scale.set(1 + 0.104 * seat, 1 - 0.184 * seat, 1 + 0.17 * seat);
+  b.body.position.y = -b.spine.position.y - drop;
   const p = {
     tag,
-    tilt: (b.white ? 0.026 : -0.026) + breath * 0.016,
-    nod: -0.028 + 0.015 * breath,
+    tilt: (b.white ? 0.027 : -0.027) + breath * 0.019,
+    nod: -0.028 + 0.016 * breath,
     yaw: 0,
     roll: 0,
     rock: 0,
@@ -229,8 +260,9 @@ export function pose(b, tag, elapsed, clock, reduced, pair, cup, home) {
     lift: -1,
     offset: 0,
     headDepth: 1,
-    neckHeight: 1.322 + 0.009 * breath,
-    seat: 0,
+    neckHeight: b.body.scale.y * (lerp(1.344, 1.407, seat) + 0.008 * breath) - drop,
+    seat,
+    wink: -1,
     mouth: 'smile',
     eyes: 'opened',
     flash: 0,
@@ -238,8 +270,8 @@ export function pose(b, tag, elapsed, clock, reduced, pair, cup, home) {
     hearts: 0,
   };
   for (const { side, shoulder, palm, bend } of b.arms) {
-    shoulder.set(side * 0.554, 0.883, 0.156);
-    palm.set(side * (0.68 + 0.012 * breath), 0.532, 0.336);
+    shoulder.set(side * 0.574, 1.004 - drop, 0.173);
+    palm.set(side * ((b.white ? 0.704 : 0.658) + 0.009 * breath), 0.59, b.white ? 0.34 : 0.23);
     bend.set(side * 0.026, 0, 0);
   }
   if (tag === 'Tea') drinkTea(b, p, elapsed, cup, home, reduced);
@@ -260,13 +292,11 @@ export function pose(b, tag, elapsed, clock, reduced, pair, cup, home) {
     } else b.transition = null;
   }
   b.lastPose = p;
-  face(b, p, clock);
+  face(b, p, clock, speech);
   effects(b, p, phase);
   legs(b, p);
   b.spine.rotation.set(0, p.rock, p.roll, 'YXZ');
   b.bounce.position.y = p.hop;
-  b.body.scale.set(1 + 0.104 * p.seat, 1 - 0.184 * p.seat, 1 + 0.17 * p.seat);
-  b.body.position.y = -0.49 - 0.15 * p.seat;
   b.neck.scale.z = p.headDepth;
   const side = b.white ? -1 : 1;
   b.neck.position.set(
@@ -276,7 +306,9 @@ export function pose(b, tag, elapsed, clock, reduced, pair, cup, home) {
   );
   b.neck.rotation.set(p.nod, p.yaw, p.tilt, 'YXZ');
   for (const [i, arm] of b.arms.entries()) {
-    b.ears[i].rotation.z = arm.side * (0.19 * p.hop + 0.015 * breath);
+    const flick = 0.21 * p.hop + 0.015 * breath;
+    b.ears[i].rotation.z = arm.side * flick;
+    b.ears[i].scale.y = 1 + 0.58 * flick;
     arm.draw();
   }
   return p.hop;

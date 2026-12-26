@@ -5,18 +5,18 @@ const sides = 24;
 const shoulderRings = 5,
   cuffEnd = 5;
 export function armRadius(t) {
-  return t <= cuffEnd / 12 ? 0.16 + 0.008 * Math.sin(2 * Math.PI * t) : 0.146 + 0.03 * t * t;
+  return t <= cuffEnd / 12 ? 0.17 + 0.017 * Math.sin(2 * Math.PI * t) : 0.158 + 0.012 * t * t;
 }
 const sections = [];
 // A rounded shoulder and palm cap either end of the curved forearm.
 for (let j = -shoulderRings; j < 0; j++) {
   const a = (j * Math.PI) / (2 * shoulderRings);
-  sections.push([0, 0.16, Math.cos(a), Math.sin(a)]);
+  sections.push([0, armRadius(0), Math.cos(a), Math.sin(a)]);
 }
 for (let j = 0; j <= 12; j++) sections.push([j / 12, armRadius(j / 12), 1, 0]);
 for (let j = 1; j <= 6; j++) {
   const a = (j * Math.PI) / 12;
-  sections.push([1, 0.176, Math.cos(a), Math.sin(a)]);
+  sections.push([1, armRadius(1), Math.cos(a), Math.sin(a)]);
 }
 const circle = Array.from({ length: sides }, (_, i) => {
   const a = (i * Math.PI * 2) / sides;
@@ -44,7 +44,7 @@ export function makePaw(parent, fur, side, { shirt, fabric }) {
   geometry.addGroup(0, cuff * row, 0);
   geometry.addGroup(cuff * row, row, 1);
   geometry.addGroup((cuff + 1) * row, indices.length - (cuff + 1) * row, 2);
-  const paw = contour(mesh(parent, geometry, fur));
+  const paw = contour(mesh(parent, geometry, fur), 0.023);
   paw.material = [shirt, fabric, fur];
   paw.name = side < 0 ? '左爪' : '右爪';
   const shoulder = new Vector3(),

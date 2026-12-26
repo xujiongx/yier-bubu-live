@@ -142,6 +142,7 @@ export function friends(home, say, actors, sound) {
     const [name, elapsed] = active;
     const dancing = name === 'Dance';
     sound?.setDancing(dancing);
+    const speech = sound?.speechAt();
     const trip = name === 'Walk';
     const walkTime = trip ? elapsed : 0;
     const homes = serveTea(name === 'Tea' ? elapsed : 0);
@@ -180,7 +181,8 @@ export function friends(home, say, actors, sound) {
         root.name = tag;
         $('view').dataset[i ? 'right' : 'left'] = tag;
       }
-      const hop = pose(actors[i], tag, sec, t, reduced, pair, cups[i], homes[i]);
+      const line = speech?.index === i ? speech : null;
+      const hop = pose(actors[i], tag, sec, t, reduced, pair, cups[i], homes[i], line);
       shades[i].position.x = root.position.x;
       shades[i].position.z = root.position.z;
       shades[i].material.opacity = 0.51 - hop;

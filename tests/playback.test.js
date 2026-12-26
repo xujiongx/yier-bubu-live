@@ -28,7 +28,10 @@ const ctx = {
   },
   async decodeAudioData(name) {
     const wave = readFileSync(new URL('../public' + name, import.meta.url));
-    return { name, duration: (wave.length - 44) / 48000 };
+    const sampleRate = wave.readUInt32LE(24);
+    const samples = new Float32Array((wave.length - 44) / 2);
+    for (let i = 0; i < samples.length; i++) samples[i] = wave.readInt16LE(44 + 2 * i) / 32768;
+    return { name, sampleRate, duration: samples.length / sampleRate, getChannelData: () => samples };
   },
   createBuffer(count, length) {
     const data = Array.from({ length: count }, () => new Float32Array(length));
@@ -128,6 +131,7 @@ globalThis.fetch = async (path) => {
   return { ok: true, arrayBuffer: async () => path };
 };
 const sound = createSound(assert.fail);
+assert.equal(sound.speechAt(), null);
 assert.equal(ctx.state, 'suspended');
 listeners.pointerup();
 assert.equal(ctx.state, 'running');
@@ -143,9 +147,14 @@ assert.deepEqual(
 );
 assert.equal(offer.started, ctx.currentTime + 0.4);
 assert.ok(reply.started > offer.started + offer.buffer.duration);
+assert.equal(sound.speechAt(), null, 'Wait until the scheduled end of the return motion');
+ctx.currentTime = offer.started + 0.25;
+assert.equal(sound.speechAt().index, 1);
+assert.equal(sound.speechAt().time, 0.25);
 const tea = sources.filter((s) => !s.loop && !s.buffer.name && !s.stopped);
 assert.equal(tea.length, 3);
 sound.setNight(true);
+assert.equal(sound.speechAt(), null, 'Changing the dialogue immediately clears the previous speaker');
 assert.ok(reply.stopped < reply.started);
 assert.ok(
   tea.every((s) => !s.stopped),
@@ -159,19 +168,53 @@ assert.ok(
 sound.perform('Wow', ctx.currentTime, [1]);
 await setImmediate();
 assert.equal(voices().at(-1).buffer.name, '/voices/bubu-wow.wav');
+ctx.currentTime = voices().at(-1).started + 0.2;
+assert.equal(sound.speechAt().index, 1);
 sound.stop();
+assert.equal(sound.speechAt(), null);
 assert.ok(voices().at(-1).stopped);
 sound.perform('Cheer', ctx.currentTime, [0, 1]);
 await setImmediate();
 const [a, b] = voices().slice(-2);
-assert.ok(b.started >= a.started + a.buffer.duration + 0.1);
+assert.equal(b.started, a.started + a.buffer.duration + 0.3);
+let min = 1,
+  max = 0;
+for (let i = 0; i < a.buffer.duration * 100; i++) {
+  ctx.currentTime = a.started + i / 100;
+  const { index, open, time } = sound.speechAt();
+  assert.equal(index, 0);
+  assert.ok(Math.abs(time - i / 100) < 1e-9);
+  assert.ok(open >= 0 && open <= 1);
+  min = Math.min(min, open);
+  max = Math.max(max, open);
+}
+assert.ok(min < 0.085 && max > 0.75, 'Recorded voice should drive both closed and open poses');
+ctx.currentTime = a.started + a.buffer.duration;
+assert.equal(sound.speechAt(), null, 'No speaker in the gap between lines');
+ctx.currentTime = b.started;
+assert.equal(sound.speechAt().index, 1);
+assert.equal(sound.speechAt().time, 0);
+ctx.currentTime += b.buffer.duration;
+assert.equal(sound.speechAt(), null, 'The speaker clears at the end of the second line');
+sound.perform('Hug');
+await setImmediate();
+const [request, response] = voices().slice(-2);
+ctx.currentTime = request.started + 0.25;
+assert.equal(sound.speechAt().index, 0);
 sound.set('voice', 0);
-assert.ok(b.stopped < b.started);
+assert.equal(sound.speechAt(), null);
+assert.ok(response.stopped < response.started);
 const before = requests.length;
 sound.perform('Pout', ctx.currentTime, [0]);
 assert.equal(requests.length, before);
 sound.set('voice', 0.71);
+ctx.currentTime = response.started + 0.2;
+assert.equal(sound.speechAt(), null, 'Restoring volume does not revive cancelled lines');
+sound.preview('bubu');
+await setImmediate();
+assert.equal(sound.speechAt().index, 1);
 sound.set('muted', true);
+assert.equal(sound.speechAt(), null);
 document.hidden = true;
 listeners.visibilitychange();
 document.hidden = false;
@@ -183,6 +226,13 @@ assert.equal(sources.at(-1).buffer, night.buffer);
 sound.preview('yier');
 await setImmediate();
 assert.equal(voices().at(-1).buffer.name, '/voices/yier-hello.wav');
+assert.equal(sound.speechAt().index, 0);
+document.hidden = true;
+listeners.visibilitychange();
+assert.equal(sound.speechAt(), null);
+document.hidden = false;
+listeners.visibilitychange();
+assert.equal(sound.speechAt(), null, 'Showing the page does not resume an interrupted preview');
 sound.preview('yier');
 await setImmediate();
 assert.equal(requests.filter((p) => p === '/voices/yier-hello.wav').length, 1);
@@ -191,5 +241,6 @@ sound.perform('Wave', ctx.currentTime, [0]);
 ctx.currentTime += 3;
 await setImmediate();
 assert.equal(voices().length, count, 'Discard a line that loaded after the wave ended');
+assert.equal(sound.speechAt(), null);
 assert.equal(createSound(assert.fail).settings.voice, 0.71);
-console.log('Interaction, interruption, mute and voice cache checks passed');
+console.log('Interaction, speech timing, interruption, mute and voice cache checks passed');

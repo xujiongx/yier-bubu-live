@@ -35,13 +35,13 @@ export function placePair(spots, t, reduced) {
 const hugArms = [
   [
     // 一二
-    { shoulderY: 0.728, x: 1.029, y: 0.49, z: 0.781, bendY: -0.132 },
-    { shoulderY: 0.876, x: 1.029, y: 0.944, z: -0.744, bendY: -0.013 },
+    { shoulderY: 0.728, x: 1.029, y: 0.49, z: 0.799, bendY: -0.132 },
+    { shoulderY: 0.876, x: 1.029, y: 0.944, z: -0.762, bendY: -0.013 },
   ],
   [
     // 布布
-    { shoulderY: 0.668, x: 1.029, y: 0.54, z: -0.843, bendY: -0.106 },
-    { shoulderY: 0.876, x: 1.117, y: 1.007, z: 0.746, bendY: -0.054 },
+    { shoulderY: 0.668, x: 1.029, y: 0.54, z: -0.827, bendY: -0.106 },
+    { shoulderY: 0.876, x: 1.117, y: 1.007, z: 0.764, bendY: -0.054 },
   ],
 ];
 
@@ -117,14 +117,12 @@ const rim = new Vector3(),
   grip = new Vector3();
 export function drinkTea(b, pose, time, cup, home, reduced) {
   const edge = Math.min(time, durations.Tea - time);
-  const seat = smoothstep(edge, 0, 0.6);
+  const { seat } = pose;
   const reach = smoothstep(edge, 0.54, 0.91);
   const pickup = smoothstep(edge, 0.91, 1.38);
   const raise = smoothstep(edge, 1.345, 1.96);
   const sip = smoothstep(edge, 1.79, 2.12);
   const tip = sip * (reduced ? 0.13 : 0.28 + 0.038 * sin(time * 11));
-  pose.seat = seat;
-  pose.neckHeight -= 0.304 * seat;
   pose.nod = 0.035 * seat + 0.074 * raise - 0.042 * sip;
   pose.tilt = 0;
   pose.eyes = sip > 0.52 ? 'closed' : 'opened';

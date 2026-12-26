@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { cuesFor } from '../src/audio/cues.js';
+import { cuesFor, dialogueGap } from '../src/audio/cues.js';
 import { playEffect } from '../src/audio/effects.js';
 import { renderMusic } from '../src/audio/music.js';
 import { durations } from '../src/characters/code-actors.js';
@@ -94,7 +94,7 @@ for (const tag of tags) {
   }
   let end = 0;
   for (const [offset, name] of cues.lines) {
-    end = Math.max(offset, end ? end + 0.12 : 0) + lengths[name];
+    end = Math.max(offset, end ? end + dialogueGap : 0) + lengths[name];
   }
   // 招手为单人动作，散步的最后一句在回到地毯时响起。
   if (durations[tag] && tag !== 'Walk' && tag !== 'Wave') {

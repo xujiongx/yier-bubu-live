@@ -1,9 +1,20 @@
-import { cuesFor } from './cues.js';
+import { cuesFor, dialogueGap } from './cues.js';
 import { playEffect } from './effects.js';
 import { createMusic } from './music.js';
 
 const key = 'yier-bubu-live:sound';
 const defaults = { muted: false, music: 0.48, voice: 0.8, effects: 0.64 };
+
+// Same 70 ms RMS window and 19 ms lookahead as 12bb's broadcast director.
+// decodeAudioData may resample the WAV to the device's output rate.
+function voiceAt(samples, rate, time) {
+  const center = Math.round((time + 0.019) * rate);
+  const half = Math.round(0.035 * rate);
+  const end = Math.min(samples.length, center + half);
+  let power = 0;
+  for (let i = Math.max(0, center - half); i < end; i++) power += samples[i] ** 2;
+  return Math.max(0, Math.min(1, (Math.sqrt(power / (2 * half)) - 0.007) * 7.1));
+}
 
 function readSettings() {
   const settings = { ...defaults };
@@ -100,6 +111,17 @@ export function createSound(notify) {
     };
   }
 
+  function speechAt() {
+    if (!speech || ctx.state !== 'running' || document.hidden || settings.muted || !settings.voice)
+      return null;
+    const now = ctx.currentTime;
+    for (const line of speech.lines) {
+      if (now < line.start || now >= line.end) continue;
+      const time = now - line.start;
+      return { index: line.index, open: voiceAt(line.samples, line.rate, time), time };
+    }
+    return null;
+  }
   function stopSpeech() {
     if (!speech) return;
     speech.stop();
@@ -112,9 +134,10 @@ export function createSound(notify) {
     if (!settings.voice) return;
     const group = (speech = batch(channels.voice));
     group.scope = scope;
+    group.lines = [];
     const pending = lines.map(([, name]) => load(name));
     let next = start;
-    for (const [i, [offset]] of lines.entries()) {
+    for (const [i, [offset, name]] of lines.entries()) {
       const buffer = await pending[i];
       if (speech !== group) return;
       if (!buffer) {
@@ -133,7 +156,16 @@ export function createSound(notify) {
       duck.gain.setTargetAtTime(0.4, at, 0.025);
       duck.gain.setTargetAtTime(1, at + buffer.duration, 0.16);
       source.start(at);
-      next = at + buffer.duration + 0.12;
+      // Starting a source can detach earlier views of the audio buffer.
+      // Keep one channel view per scheduled line, independent of the mix.
+      group.lines.push({
+        index: name.startsWith('yier-') ? 0 : 1,
+        start: at,
+        end: at + buffer.duration,
+        rate: buffer.sampleRate,
+        samples: buffer.getChannelData(0),
+      });
+      next = at + buffer.duration + dialogueGap;
     }
   }
   function stopEffects(scope) {
@@ -195,6 +227,7 @@ export function createSound(notify) {
     settings,
     set,
     perform,
+    speechAt,
     effect,
     stop() {
       if (speech?.scope === 'motion') stopSpeech();

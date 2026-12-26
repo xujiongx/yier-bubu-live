@@ -1,5 +1,8 @@
 import { durations } from '../characters/code-actors.js';
 
+// 12bb's broadcast studio leaves this much silence between speakers.
+export const dialogueGap = 0.3;
+
 // Times are in seconds from the start of the pose, after any return motion.
 // The cup leaves its saucer at 0.91, tilts at 1.79 and lands at 3.59.
 const actions = {

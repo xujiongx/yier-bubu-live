@@ -1,6 +1,7 @@
 import {
   group,
   contour,
+  chinLayer,
   matte,
   felt,
   ball,
@@ -20,13 +21,13 @@ const TAU = Math.PI * 2;
 const faceProfile = [
   [0, 0, 0, 0.01],
   [0.012, 0.38, 0.38, 0.035],
-  [0.044, 0.704, 0.655, 0.06],
-  [0.107, 0.895, 0.813, 0.065],
-  [0.206, 0.999, 0.889, 0.057],
-  [0.339, 1.043, 0.935, 0.036],
-  [0.449, 1.041, 0.949, 0.014],
-  [0.56, 1.022, 0.958, -0.009],
-  [0.746, 1.036, 0.976, -0.027],
+  [0.046, 0.674, 0.644, 0.056],
+  [0.107, 0.861, 0.799, 0.063],
+  [0.214, 0.983, 0.888, 0.055],
+  [0.35, 1.038, 0.934, 0.035],
+  [0.457, 1.039, 0.947, 0.015],
+  [0.565, 1.017, 0.958, -0.005],
+  [0.746, 1.033, 0.975, -0.023],
   [0.934, 1.021, 0.965, -0.036],
   [1.12, 0.972, 0.915, -0.038],
   [1.29, 0.887, 0.839, -0.037],
@@ -65,26 +66,26 @@ function stroke(parent, path, radius) {
     ball(parent, ink, ...p, radius, radius, radius, 12).castShadow = false;
 }
 function makeEyes(b, side) {
-  const x = side * 0.368,
-    y = 0.635;
+  const x = side * 0.381,
+    y = 0.621;
   const wide = group(b.head, 0, 0, 0, '惊讶眼');
   patch(wide, ink, x, y, 0.117, 0.128, 0.007, 0.013);
   patch(wide, matte('#ffffff'), x - 0.029, y + 0.045, 0.033, 0.033, 0.023, 0.004);
   stroke(
     wide,
     [
-      [x - side * 0.092, 0.863],
-      [x, 0.864],
-      [x + side * 0.09, 0.82],
+      [x - side * 0.092, y + 0.228],
+      [x, y + 0.229],
+      [x + side * 0.09, y + 0.185],
     ],
     0.018,
   );
   stroke(
-    b.frown,
+    b.brows,
     [
-      [x - side * 0.095, 0.747],
-      [x, 0.779],
-      [x + side * 0.102, 0.84],
+      [x - side * 0.095, y + 0.112],
+      [x, y + 0.144],
+      [x + side * 0.102, y + 0.205],
     ],
     0.023,
   );
@@ -117,37 +118,42 @@ function makeEyes(b, side) {
 function makeMouth(b) {
   const h = b.head;
   b.roundMouth = group(h, 0, 0, 0, '惊讶圆嘴');
-  patch(b.roundMouth, ink, 0, 0.526, 0.085, 0.11, 0.006, 0.014);
-  patch(b.roundMouth, matte('#ff9490'), 0, 0.52, 0.051, 0.069, 0.022, 0.008);
+  patch(b.roundMouth, ink, 0, 0.506, 0.085, 0.11, 0.006, 0.014);
+  patch(b.roundMouth, matte('#ff9490'), 0, 0.5, 0.051, 0.069, 0.022, 0.008);
   b.roundMouth.visible = false;
+  b.frown = group(h, 0, 0, 0, '生气嘴');
   stroke(
     b.frown,
     [
-      [-0.104, 0.5],
-      [-0.064, 0.554],
-      [0, 0.569],
-      [0.064, 0.554],
-      [0.104, 0.5],
+      [-0.104, 0.48],
+      [-0.064, 0.534],
+      [0, 0.549],
+      [0.064, 0.534],
+      [0.104, 0.48],
     ],
     0.021,
   );
   b.sip = group(h, 0, 0, 0, '抿嘴');
   patch(b.sip, ink, 0, 0.534, 0.054, 0.043, 0.006, 0.012);
+  b.pout = group(h, 0, 0, 0, '嘟嘴');
+  patch(b.pout, ink, 0, 0.54, 0.063, 0.071, 0.006, 0.014);
+  patch(b.pout, matte('#ff9490'), 0, 0.537, 0.035, 0.04, 0.022, 0.008);
+  b.pout.visible = false;
   b.smile = group(h, 0, 0, 0, '小弯嘴');
   stroke(
     b.smile,
     [
-      [-0.092, 0.606],
-      [-0.085, 0.577],
-      [-0.054, 0.568],
-      [-0.024, 0.575],
-      [0, 0.596],
-      [0.024, 0.575],
-      [0.054, 0.568],
-      [0.085, 0.577],
-      [0.092, 0.606],
+      [-0.09, 0.584],
+      [-0.087, 0.554],
+      [-0.059, 0.541],
+      [-0.026, 0.549],
+      [0, 0.575],
+      [0.026, 0.549],
+      [0.059, 0.541],
+      [0.087, 0.554],
+      [0.09, 0.584],
     ],
-    0.0175,
+    0.018,
   );
   // A rounded U with a curled upper lip. The tongue has its own inset edge.
   b.mouth = group(h, 0, 0, 0, '开心吐舌');
@@ -155,8 +161,8 @@ function makeMouth(b) {
     const piece = surface(b.mouth, tongue ? matte('#ff9190') : ink, 32, 14, (u, t) => {
       const q = u * 2 - 1,
         x = q * (tongue ? 0.068 : 0.096) * (0.92 + 0.08 * t),
-        base = (tongue ? 0.449 : 0.419) + 0.083 * (1 - Math.sqrt(Math.max(0, 1 - q * q))),
-        top = tongue ? 0.594 - 0.025 * q * q : 0.611 - 0.019 * Math.sin(Math.PI * q) ** 2,
+        base = (tongue ? 0.429 : 0.399) + 0.083 * (1 - Math.sqrt(Math.max(0, 1 - q * q))),
+        top = tongue ? 0.574 - 0.025 * q * q : 0.591 - 0.019 * Math.sin(Math.PI * q) ** 2,
         y = base + (top - base) * t;
       return [x, y, depth(x, y) + (tongue ? 0.014 : 0.007)];
     });
@@ -165,13 +171,13 @@ function makeMouth(b) {
   stroke(
     b.mouth,
     [
-      [-0.105, 0.633],
-      [-0.082, 0.605],
-      [-0.043, 0.597],
-      [0, 0.613],
-      [0.043, 0.597],
-      [0.082, 0.605],
-      [0.105, 0.633],
+      [-0.105, 0.613],
+      [-0.082, 0.585],
+      [-0.043, 0.577],
+      [0, 0.593],
+      [0.043, 0.577],
+      [0.082, 0.585],
+      [0.105, 0.613],
     ],
     0.016,
   );
@@ -179,26 +185,31 @@ function makeMouth(b) {
 }
 function makeFace(b) {
   const h = b.head;
-  contour(loft(h, b.fur, faceProfile, roundness, 80, 60), 0.022, 0.193).name = '脸颊与额头';
+  const face = contour(loft(h, chinLayer(b.fur, 0.817), faceProfile, roundness, 112, 64), 0.029);
+  const chin = face.getObjectByName('轮廓');
+  chin.material = chinLayer(chin.material, 0.774);
+  face.name = '脸颊与额头';
   b.eyes = [];
   b.ears = [];
-  b.frown = group(h, 0, 0, 0, '生气');
+  b.brows = group(h, 0, 0, 0, '生气眉');
   b.flush = group(h, 0, 0, 0, '害羞');
   b.flush.visible = false;
   for (const side of [-1, 1]) {
-    const ear = group(h, 0.701 * side, 1.546, -0.043, '耳朵');
+    const ear = group(h, 0.708 * side, 1.569, -0.036, '耳朵');
     ear.rotation.y = side * 0.22;
-    const outer = ball(ear, b.white ? b.dark : b.fur, 0, 0, 0, 0.251, 0.249, 0.158, 32);
+    const outer = ball(ear, b.white ? b.dark : b.fur, 0, 0, 0, 0.247, 0.243, 0.158, 40);
     if (!b.white) {
-      contour(outer, 0.02);
-      ball(ear, ink, 0, -0.008, 0.107, 0.154, 0.155, 0.069, 28);
+      contour(outer, 0.026);
+      ball(ear, ink, 0, -0.008, 0.107, 0.16, 0.16, 0.069, 36);
     }
     b.ears.push(ear);
+    const cheekX = side * 0.683,
+      cheekY = 0.362;
     const blush = patch(
       h,
-      felt(b.white ? '#ffb9b5' : '#ffcb83'),
-      side * 0.658,
-      0.375,
+      felt(b.white ? '#ffbcb8' : '#ffcd85', 0.64),
+      cheekX,
+      cheekY,
       0.19,
       0.188,
       0.005,
@@ -206,10 +217,10 @@ function makeFace(b) {
     );
     blush.name = '圆腮红';
     for (let k = -1; k <= 1; k++) {
-      const center = 0.658 * side + k * 0.068;
+      const center = cheekX + k * 0.068;
       const slash = [-1, 0, 1].map((u) => {
         const x = center + u * 0.019,
-          y = 0.375 + u * (k ? 0.047 : 0.063);
+          y = cheekY + u * (k ? 0.047 : 0.063);
         return [x, y, depth(x, y) + 0.015];
       });
       tube(b.flush, '#ed7272', slash, 0.012, false, 6, 8).castShadow = false;
@@ -220,8 +231,8 @@ function makeFace(b) {
 }
 export function makeBear(index) {
   const b = { index, white: index === 0 };
-  b.fur = felt(b.white ? '#fffdfb' : '#dda58b');
-  b.dark = felt('#502720');
+  b.fur = felt(b.white ? '#fffefd' : '#dfa889', 0.49);
+  b.dark = felt('#502720', 0.4);
   b.root = group(null, 0, 0, 0, b.white ? '一二' : '布布');
   b.root.userData.actor = index;
   b.bounce = group(b.root);
@@ -231,15 +242,15 @@ export function makeBear(index) {
   b.neck = group(b.spine, 0, 0, 0, '颈部');
   b.head = group(b.neck, 0, -0.245, 0.03, '头');
   makeFace(b);
-  b.tail = contour(ball(b.body, b.fur, 0, 0.575, -0.588, 0.174, 0.203, 0.18));
+  b.tail = contour(ball(b.body, b.fur, 0, 0.575, -0.588, 0.181, 0.211, 0.18), 0.024);
   b.tail.name = '尾巴';
   b.shoulders = group(b.spine, 0, -0.49, 0, '双臂');
   b.arms = [];
   b.legs = [];
   for (let side of [-1, 1]) {
     b.arms.push(makePaw(b.shoulders, b.fur, side, outfit));
-    const hip = group(b.bounce, 0.309 * side, 0.438, 0, '髋');
-    const thigh = ball(hip, b.white ? b.fur : outfit.fabric, 0, -0.123, 0, 0.217, 0.209, 0.225);
+    const hip = group(b.bounce, 0.345 * side, 0.435, 0, '髋');
+    const thigh = ball(hip, b.white ? b.fur : outfit.fabric, 0, -0.123, 0, 0.192, 0.209, 0.225);
     const foot = group(hip, 0, -0.236, 0.039, '脚');
     // A broad, slightly flattened sole instead of a sphere balancing on one point.
     contour(
@@ -259,7 +270,7 @@ export function makeBear(index) {
         36,
         22,
       ),
-      0.014,
+      0.019,
     );
     b.legs.push({ side, hip, foot, thigh });
   }

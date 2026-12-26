@@ -19,21 +19,60 @@ function matte(color, roughness = 0.75, metalness = 0) {
   if (!cache.has(key)) cache.set(key, new T.MeshStandardMaterial({ color, roughness, metalness }));
   return cache.get(key);
 }
+// The flat underside of the head meets the chest behind the front of a collar.
+// Give the chin and its ink the same rounded depth boundary along each view ray.
+// Keep the ink just behind the skin and leave nearer paws/props in front.
+const jawProjection = `
+  vec3 center = modelViewMatrix[3].xyz;
+  // Orthographic view rays are parallel. Adjust depth only, keeping screen x/y fixed.
+  float across = abs(mvPosition.x - center.x);
+  float nearJaw = center.z + chinDepth - 0.28 * across * across;
+  // Fade the expanded back faces first, before the cheeks curve away.
+  #ifdef FLIP_SIDED
+    float weight = 1.0 - smoothstep(0.062, 0.126, position.y);
+    // Keep the far half of the shell behind the face in a top-down view.
+    float elevation = normalize(modelViewMatrix[1].xyz).z;
+    float front = mvPosition.z - center.z - 1.8 * elevation;
+    weight *= 1.0 - smoothstep(0.09, 0.17, elevation) * (1.0 - smoothstep(-0.46, -0.16, front));
+  #else
+    float weight = 1.0 - smoothstep(0.123, 0.17, position.y);
+  #endif
+  weight *= 1.0 - smoothstep(0.76, 0.94, across);
+  float zJaw = mix(mvPosition.z, max(mvPosition.z, nearJaw), weight);
+  gl_Position = projectionMatrix * vec4(mvPosition.xy, zJaw, 1.0);`;
+function chinLayer(base, depth) {
+  const key = 'chin/' + base.id + '/' + depth;
+  if (cache.has(key)) return cache.get(key);
+  const layer = base.clone();
+  layer.customProgramCacheKey = () => 'chin/' + base.customProgramCacheKey();
+  layer.onBeforeCompile = (shader, renderer) => {
+    base.onBeforeCompile(shader, renderer);
+    shader.uniforms.chinDepth = { value: depth };
+    const anchor = '#include <logdepthbuf_vertex>';
+    shader.vertexShader =
+      'uniform float chinDepth;\n' + shader.vertexShader.replace(anchor, jawProjection + '\n' + anchor);
+  };
+  cache.set(key, layer);
+  return layer;
+}
 // A fine grain, with a soft grazing highlight like brushed cotton.
-function felt(color) {
-  const key = 'velour' + color;
+function felt(color, softness = 0.13) {
+  const key = 'velour' + color + '/' + softness;
   if (cache.has(key)) return cache.get(key);
   const m = new T.MeshStandardMaterial({ color, roughness: 0.93 });
   m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `
+    s.uniforms.softness = { value: softness };
+    s.fragmentShader =
+      'uniform float softness;\n' +
+      s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
       float grain=fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))))-.5;
       float rim=pow(1.-max(0., dot(normal,normalize(vViewPosition))),3.);
-      outgoingLight=mix(outgoingLight, diffuseColor.rgb, 0.13);
-      outgoingLight=outgoingLight*(1.+grain*.048)+(.046+.085*diffuseColor.rgb)*rim;
+      outgoingLight=mix(outgoingLight, diffuseColor.rgb, softness);
+      outgoingLight=outgoingLight*(1.+grain*.048)+(.046+.085*diffuseColor.rgb)*rim*(1.13-softness);
       #include <opaque_fragment>`,
-    );
+      );
   };
   cache.set(key, m);
   return m;
@@ -49,30 +88,26 @@ function mesh(p, geometry, material, x = 0, y = 0, z = 0, shadow = true) {
 // Extrude back faces in view space. Nonuniform scales on the paws and ears
 // therefore don't change the line width. No extra geometry or shadow pass.
 const outlines = new Map();
-function contour(obj, width = 0.017, chinBias = 0) {
-  const key = width + '/' + chinBias;
-  if (!outlines.has(key)) {
-    const m = new T.MeshBasicMaterial({ color: '#66372c', side: T.BackSide });
+function contour(obj, width = 0.017) {
+  if (!outlines.has(width)) {
+    const m = new T.MeshBasicMaterial({ color: '#5b3027', side: T.BackSide });
     m.onBeforeCompile = (shader) => {
       shader.uniforms.lineWidth = { value: width };
-      shader.uniforms.chinBias = { value: chinBias };
       shader.vertexShader =
-        'uniform float lineWidth, chinBias;\n' +
+        'uniform float lineWidth;\n' +
         shader.vertexShader.replace(
           '#include <project_vertex>',
           `
         vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
         vec3 n = normalMatrix * normal;
         mvPosition.xyz += n * (lineWidth / max(length(n), 0.00001));
-        // A small depth bias keeps the chin line continuous above the collar.
-        float bias = 0.032 + chinBias * (1.0 - smoothstep(0.045, 0.18, position.y));
-        mvPosition.z += bias;
+        mvPosition.z += 0.032;
         gl_Position = projectionMatrix * mvPosition;`,
         );
     };
-    outlines.set(key, m);
+    outlines.set(width, m);
   }
-  const edge = new T.Mesh(obj.geometry, outlines.get(key));
+  const edge = new T.Mesh(obj.geometry, outlines.get(width));
   edge.name = '轮廓';
   edge.raycast = () => {};
   obj.add(edge);
@@ -225,4 +260,4 @@ function heart(p, m, x, y, z, r) {
   return o;
 }
 
-export { mesh, group, matte, felt, contour, ball, tube, loft, surface, forward, star, heart };
+export { mesh, group, matte, felt, contour, chinLayer, ball, tube, loft, surface, forward, star, heart };
