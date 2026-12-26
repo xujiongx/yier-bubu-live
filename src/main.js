@@ -32,30 +32,46 @@ async function run() {
   const home = buildRoom(scene),
     bears = friends(home, say, createPureResidents(), sound);
   const { room, win, sofa, clock, frame, lamp, plant, table, radio } = home;
-  let az = 0.516,
-    el = 0.492,
-    zoom = 1,
-    night = false,
+  const roomView = { az: 0.32, el: 0.29, zoom: 1 };
+  let { az, el, zoom } = roomView;
+  let night = false,
     lit = true;
   let portrait = false;
+  let roomFraction, roomOffset;
+  function measureRoomSpace() {
+    const header = document.querySelector('header').getBoundingClientRect();
+    const tools = document.querySelector('.tools').getBoundingClientRect();
+    const nav = document.querySelector('nav').getBoundingClientRect();
+    const gap = innerHeight * 0.025;
+    // The tall corner can rise beside the title as the window gets wider.
+    const clearance = Math.max(0, innerWidth / 2 - header.right - innerHeight * 0.34);
+    const top = Math.max(innerHeight * 0.085, tools.bottom, header.bottom + gap - clearance);
+    const bottom = Math.max(innerHeight * 0.14, innerHeight - nav.top + gap);
+    roomFraction = Math.max(0.4, 1 - (top + bottom) / innerHeight);
+    roomOffset = (top - bottom) / (2 * innerHeight);
+  }
   function cameraView() {
-    const ratio = innerWidth / innerHeight,
-      compact = innerHeight <= 510 && ratio > 1;
+    const ratio = innerWidth / innerHeight;
+    const sinAz = Math.sin(az),
+      cosAz = Math.cos(az),
+      sinEl = Math.sin(el),
+      cosEl = Math.cos(el);
+    // Project the plinth and walls onto the screen so a steeper orbit still fits.
+    const width = 8.5 * cosAz + 6.5 * sinAz;
+    const depth = 8.5 * sinAz + 6.5 * cosAz;
+    const height = 4.85 * cosEl + depth * sinEl;
     const span = portrait
       ? Math.max(5.43, 5.31 / ratio) / zoom
-      : Math.max(compact ? 11.81 : 11.29, (ratio < 0.8 ? 10.99 : 11.72) / ratio) / zoom;
-    camera.top = span / 2;
-    camera.bottom = -span / 2;
+      : Math.max(height / roomFraction, width / (0.92 * ratio)) / zoom;
+    const offset = portrait ? 0 : span * roomOffset;
+    camera.top = span / 2 + offset;
+    camera.bottom = -span / 2 + offset;
     camera.right = (span * ratio) / 2;
     camera.left = -camera.right;
-    const y = portrait ? 1.12 : 1.611;
-    const x = portrait ? -0.397 : 0,
-      z = portrait ? 0.81 : 0;
-    camera.position.set(
-      x + 21 * Math.sin(az) * Math.cos(el),
-      y + 21 * Math.sin(el),
-      z + 21 * Math.cos(az) * Math.cos(el),
-    );
+    const x = portrait ? -0.397 : -0.1,
+      y = portrait ? 1.12 : 1.855,
+      z = portrait ? 0.81 : -0.1;
+    camera.position.set(x + 21 * sinAz * cosEl, y + 21 * sinEl, z + 21 * cosAz * cosEl);
     camera.lookAt(x, y, z);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -63,6 +79,7 @@ async function run() {
   function resize() {
     renderer.setPixelRatio(Math.min(2, devicePixelRatio, 2600 / Math.max(innerWidth, innerHeight)));
     renderer.setSize(innerWidth, innerHeight);
+    if (!portrait) measureRoomSpace();
     cameraView();
   }
   resize();
@@ -85,9 +102,8 @@ async function run() {
   $('focus').onclick = () => (portrait ? reset() : closeUp());
   function reset() {
     viewMode(false);
-    az = 0.516;
-    el = 0.492;
-    zoom = 1;
+    ({ az, el, zoom } = roomView);
+    measureRoomSpace();
     cameraView();
   }
   function setTime() {

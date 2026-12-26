@@ -210,7 +210,7 @@ export function buildRoom(scene) {
       0.011,
       0.042,
     );
-  const table = g(room, 2.446, 0.003, 1.544);
+  const table = g(room, 2.76, 0.003, 1.544);
   const legs = g(table);
   shadow(legs, 0, 0, 0, 2.37, 1.89);
   const supports = Array.from({ length: 3 }, (_, i) =>
