@@ -1,6 +1,7 @@
 # Dependencies
 node_modules/
 dist/
+.wrangler/
 
 # Packaged copies of the playable page
 *.zip

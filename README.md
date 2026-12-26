@@ -60,6 +60,18 @@
 
 根目录的 index.html 是 Vite 页面入口，src/main.js 负责启动 Three.js 场景。构建输出位于 dist/。
 
+## 发布到 Cloudflare
+
+[打开一二布布的小家](https://yier-bubu-live.xujiong520.workers.dev/)
+
+在项目根目录安装依赖并登录对应的 Cloudflare 账号后，运行以下命令检查并更新正式站点。
+
+    npm test
+    npx wrangler@4 deploy --dry-run
+    npx wrangler@4 deploy
+
+Wrangler 按照 wrangler.jsonc 自动执行生产构建，将 dist/ 作为静态资源发布到 Workers。public/.assetsignore 排除了仅供本地参考的表情图。推送 Git 提交不会自动发布。
+
 ## 目录
 
     src/
