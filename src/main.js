@@ -2,6 +2,8 @@ import * as T from 'three';
 import './styles/index.css';
 import { buildRoom } from './scene/room.js';
 import { friends } from './interactions/friends.js';
+import { roomActions } from './interactions/room-actions.js';
+import { areas, explore } from './interactions/explore.js';
 import { clamp } from './scene/shapes.js';
 import { createPureResidents } from './characters/code-actors.js';
 import { createSound } from './audio/sound.js';
@@ -31,7 +33,9 @@ async function run() {
   bindSoundControls(sound);
   const home = buildRoom(scene),
     bears = friends(home, say, createPureResidents(), sound);
-  const { room, win, sofa, clock, frame, lamp, plant, table, radio } = home;
+  const { room } = home;
+  let area = null,
+    previousView;
   const roomView = { az: 0.32, el: 0.29, zoom: 1 };
   let { az, el, zoom } = roomView;
   let night = false,
@@ -41,13 +45,15 @@ async function run() {
   function measureRoomSpace() {
     const header = document.querySelector('header').getBoundingClientRect();
     const tools = document.querySelector('.tools').getBoundingClientRect();
-    const nav = document.querySelector('nav').getBoundingClientRect();
+    const nav = (area ? $('objects') : document.querySelector('nav')).getBoundingClientRect();
     const gap = innerHeight * 0.025;
     // The tall corner can rise beside the title as the window gets wider.
     const clearance = Math.max(0, innerWidth / 2 - header.right - innerHeight * 0.34);
-    const top = Math.max(innerHeight * 0.085, tools.bottom, header.bottom + gap - clearance);
+    const top = area
+      ? Math.max(header.bottom, tools.bottom) + gap
+      : Math.max(innerHeight * 0.085, tools.bottom, header.bottom + gap - clearance);
     const bottom = Math.max(innerHeight * 0.14, innerHeight - nav.top + gap);
-    roomFraction = Math.max(0.4, 1 - (top + bottom) / innerHeight);
+    roomFraction = Math.max(area ? 0.24 : 0.4, 1 - (top + bottom) / innerHeight);
     roomOffset = (top - bottom) / (2 * innerHeight);
   }
   function cameraView() {
@@ -60,7 +66,9 @@ async function run() {
     const width = 8.5 * cosAz + 6.5 * sinAz;
     const depth = 8.5 * sinAz + 6.5 * cosAz;
     const height = 4.85 * cosEl + depth * sinEl;
-    const span = portrait
+    const span = area
+      ? Math.max(area.height / roomFraction, area.width / (ratio * 0.93)) / zoom
+      : portrait
       ? Math.max(5.43, 5.31 / ratio) / zoom
       : Math.max(height / roomFraction, width / (0.92 * ratio)) / zoom;
     const offset = portrait ? 0 : span * roomOffset;
@@ -68,9 +76,7 @@ async function run() {
     camera.bottom = -span / 2 + offset;
     camera.right = (span * ratio) / 2;
     camera.left = -camera.right;
-    const x = portrait ? -0.397 : -0.1,
-      y = portrait ? 1.12 : 1.855,
-      z = portrait ? 0.81 : -0.1;
+    const [x, y, z] = area?.center ?? (portrait ? [-0.397, 1.12, 0.81] : [-0.1, 1.855, -0.1]);
     camera.position.set(x + 21 * sinAz * cosEl, y + 21 * sinEl, z + 21 * cosAz * cosEl);
     camera.lookAt(x, y, z);
     camera.updateProjectionMatrix();
@@ -93,6 +99,7 @@ async function run() {
     $('focus').setAttribute('aria-label', $('focus').title);
   }
   function closeUp() {
+    explorer.close();
     viewMode(true);
     az = 0.303;
     el = 0.268;
@@ -101,6 +108,7 @@ async function run() {
   }
   $('focus').onclick = () => (portrait ? reset() : closeUp());
   function reset() {
+    explorer.close();
     viewMode(false);
     ({ az, el, zoom } = roomView);
     measureRoomSpace();
@@ -131,7 +139,7 @@ async function run() {
   $('hug').onclick = bears.hug;
   $('walk').onclick = bears.walk;
   $('dance').onclick = bears.dance;
-  $('tea').onclick = bears.tea;
+  $('tea').onclick = () => bears.tea();
   const tray = $('moods'),
     emotes = $('emotes');
   function hideMoods(focus = false) {
@@ -176,7 +184,7 @@ async function run() {
       0,
       out.width * 0.5,
       out.height * 0.4,
-      r * 0.72,
+      r * 0.72
     );
     grad.addColorStop(0, night ? '#635887' : '#fffaf0');
     grad.addColorStop(1, night ? '#272644' : '#ffe8be');
@@ -194,28 +202,15 @@ async function run() {
     }, 'image/png');
   }
   $('photo').onclick = capture;
-  const actions = new Map([
-    [bears.spots[0], ['打招呼', () => bears.greet(0)]],
-    [bears.spots[1], ['打招呼', () => bears.greet(1)]],
-    [lamp, ['开关台灯', toggleLight]],
-    [radio, ['跳舞或休息', bears.dance]],
-    [win, ['切换昼夜', setTime]],
-    [table, ['下午茶', bears.tea]],
-    [plant, ['浇水', bears.waterPot]],
-    [sofa, ['抱抱', bears.hug]],
-    [
-      clock,
-      [
-        '现在几点',
-        () => {
-          sound.effect('tap');
-          say(new Date().toLocaleTimeString('zh-CN'));
-        },
-      ],
-    ],
-    [frame, ['拍一张照片', capture]],
-  ]);
-  for (const c of home.cups) actions.set(c, ['下午茶', bears.tea]);
+  const interactions = roomActions(home, {
+    bears,
+    say,
+    effect: sound.effect,
+    toggleLight,
+    setTime,
+    isNight: () => night,
+    reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  });
   const ray = new T.Raycaster(),
     point = new T.Vector2(),
     pointers = new Map(),
@@ -223,19 +218,39 @@ async function run() {
   function pick(e) {
     point.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
     ray.setFromCamera(point, camera);
-    for (const { object } of ray.intersectObject(room, true)) {
-      let m = object,
-        visible = true,
-        act = null;
-      while (m) {
-        if (!m.visible) visible = false;
-        if (actions.has(m)) act = actions.get(m);
-        m = m.parent;
-      }
-      if (!visible || (object.material?.depthWrite === false && !act)) continue;
-      return act;
-    }
+    return interactions.pick(ray.intersectObject(room, true));
   }
+  function activate(action, hit) {
+    if (['sofa', 'berry', 'peach'].includes(action.id) && portrait) reset();
+    if (area) {
+      // A book taken from the high shelf opens on the low stand. Follow it there.
+      const next =
+        action.id === 'radio' ? areas[0] : areas.find((a) => a.items.includes(action.id));
+      if (next && next !== area && !['wallpaper', 'trim', 'floor', 'rug'].includes(action.id))
+        explorer.select(next);
+    }
+    action.run(performance.now() / 1000, hit);
+    explorer.mark(action.id);
+  }
+  const explorer = explore(
+    interactions.actions,
+    activate,
+    (next) => {
+      if (!area) previousView = { az, el, zoom, portrait };
+      area = next;
+      // Omit foreground objects in the wall views, without cancelling an ongoing action.
+      const foreground = !area?.detail;
+      bears.setVisible(foreground);
+      for (const object of [home.plant, home.table, ...home.cups]) object.visible = foreground;
+      $('notice').classList.remove('show');
+      viewMode(area ? false : previousView.portrait);
+      ({ az, el, zoom = 1 } = area ?? previousView);
+      tooltip.hidden = true;
+      measureRoomSpace();
+      cameraView();
+    },
+    sound.effect
+  );
   let start,
     moved = false,
     length = 0;
@@ -263,8 +278,9 @@ async function run() {
       canvas.style.cursor = act ? 'pointer' : 'grab';
       tooltip.hidden = !act;
       if (act) {
-        tooltip.textContent = act[0];
-        tooltip.style.left = Math.min(e.clientX + 12, innerWidth - 126) + 'px';
+        tooltip.textContent = act.action.label;
+        tooltip.style.left =
+          Math.max(6, Math.min(e.clientX + 12, innerWidth - tooltip.offsetWidth - 6)) + 'px';
         tooltip.style.top = Math.max(7, e.clientY - 38) + 'px';
       }
       return;
@@ -288,7 +304,14 @@ async function run() {
   canvas.onpointerleave = () => (tooltip.hidden = true);
   canvas.onpointerup = canvas.onpointercancel = (e) => {
     if (!pointers.delete(e.pointerId)) return;
-    if (!moved && e.type === 'pointerup') pick(e)?.[1]();
+    if (
+      !moved &&
+      e.type === 'pointerup' &&
+      Math.hypot(e.clientX - start.x, e.clientY - start.y) <= 5
+    ) {
+      const match = pick(e);
+      if (match) activate(match.action, match.hit);
+    }
     if (pointers.size === 1) start = { ...pointers.values().next().value, az, el };
     canvas.style.cursor = 'grab';
   };
@@ -300,13 +323,14 @@ async function run() {
       cameraView();
       tooltip.hidden = true;
     },
-    { passive: false },
+    { passive: false }
   );
   window.addEventListener('keydown', (e) => {
     if (!tray.hidden) {
       if (e.key === 'Escape') hideMoods(true);
       return;
     }
+    if (e.key === 'Escape' && area) return explorer.close(true);
     switch (e.key) {
       case 'ArrowLeft':
         az = clamp(az - 0.11, 0.045, 1.505);
@@ -349,6 +373,7 @@ async function run() {
       minute = Math.floor(Date.now() / 60000);
     }
     bears.tick(ms * 0.001, az, el);
+    interactions.tick(ms * 0.001);
     renderer.render(scene, camera);
     requestAnimationFrame(update);
   }

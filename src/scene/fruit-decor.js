@@ -71,14 +71,14 @@ function fruit(parent, berry, x, y, z, width, height, depth) {
         [0.04, 1.01, 0],
         [0.185, 1.23, 0],
       ],
-      0.061,
+      0.061
     );
     ball(shape, mint, -0.37, 1.0, 0.082, 0.52, 0.21, 0.2).rotation.z = -0.39;
     ball(shape, sprout, 0.38, 1.017, 0.09, 0.39, 0.147, 0.17).rotation.z = 0.35;
     ball(shape, 0xffe0d8, -0.52, 0.38, 0.803, 0.095, 0.213, 0.046).rotation.set(
       -0.37,
       -0.61,
-      -0.48,
+      -0.48
     );
   }
   return f;
@@ -89,13 +89,16 @@ export function cushions(sofa) {
   berry.rotation.set(-0.32, 0.27, 0.205);
   const peach = fruit(sofa, false, 0.994, 1.28, 0.2, 0.433, 0.399, 0.247);
   peach.rotation.set(-0.295, -0.13, -0.22);
+  return [berry, peach];
 }
 
 export function fruitPrint(frame) {
   const artwork = group(frame, 0, 0, 0.112);
-  fruit(artwork, true, -0.276, -0.091, 0.053, 0.248, 0.277, 0.066).rotation.z = 0.26;
-  fruit(artwork, false, 0.235, -0.084, 0.062, 0.287, 0.267, 0.069).rotation.z = -0.23;
-  heart(artwork, 0, 0.345, 0.03, 0.125, 0xffdf7c);
+  const berry = fruit(artwork, true, -0.276, -0.091, 0.053, 0.248, 0.277, 0.066);
+  berry.rotation.z = 0.26;
+  const peach = fruit(artwork, false, 0.235, -0.084, 0.062, 0.287, 0.267, 0.069);
+  peach.rotation.z = -0.23;
+  const love = heart(artwork, 0, 0.345, 0.03, 0.125, 0xffdf7c);
   line(
     artwork,
     cream,
@@ -105,6 +108,7 @@ export function fruitPrint(frame) {
       [0.2, -0.475, 0.014],
       [0.5, -0.414, 0.014],
     ],
-    0.022,
+    0.022
   );
+  return { berry, peach, love };
 }

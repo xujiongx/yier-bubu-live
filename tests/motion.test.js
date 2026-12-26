@@ -22,9 +22,12 @@ const home = buildRoom(group());
 const { room, table, cups } = home;
 const actors = createPureResidents();
 let speech = null;
+let spoken = 0;
 const sound = {
   speechAt: () => speech,
-  perform() {},
+  perform() {
+    spoken++;
+  },
   setDancing() {},
   stop() {
     speech = null;
@@ -329,6 +332,54 @@ checkMouths('sip', 'sip');
 speech = null;
 advance(2500);
 checkTable();
+
+// 单独点击茶杯时，只有对应的角色拿杯，另一杯始终随托盘移动。
+for (const i of [0, 1]) {
+  pair.tea(i);
+  const tags = i ? ['Idle', 'Tea'] : ['Tea', 'Idle'];
+  advance(2250, ...tags);
+  assert.ok(actors[i].sip.visible && !actors[1 - i].sip.visible);
+  assert.ok(!pair.canSnack(i));
+  const saucer = home.saucers[1 - i].getWorldPosition(new Vector3());
+  assert.ok(cups[1 - i].getWorldPosition(new Vector3()).distanceTo(saucer) < 0.002);
+  pair.react('jump');
+  advance(150, ...tags);
+  assert.ok(!view.dataset.leftReaction && !view.dataset.rightReaction);
+  pair.rest();
+  advance(16, ...(reduced ? ['Sofa', 'Sofa'] : tags));
+  advance(2600, 'Sofa');
+  checkTable();
+  assert.equal(pair.sofaProgress, 1);
+  assert.ok(pair.canSnack());
+  for (const spot of pair.spots) {
+    const at = home.sofa.worldToLocal(spot.position.clone());
+    assert.ok(Math.abs(at.y - 0.91) < 0.01 && Math.abs(at.x) < 1.56 && at.z < 0.76);
+  }
+  if (i) pair.rest();
+  advance(i ? 1700 : 6100);
+  assert.equal(pair.sofaProgress, 0);
+}
+
+// 吃饼干跟随嘴唇，其余反应不会触发新的台词，也不会打断循环动作。
+pair.react('taste', [0]);
+advance(240);
+checkMouths('mouth', 'smile');
+const lip = actors[0].sip.children[0].getWorldPosition(new Vector3());
+assert.ok(pair.mouthAt(0).distanceTo(lip) < 0.05);
+advance(300);
+assert.ok(actors[0].eyes.every((eye) => eye.closed.visible));
+pair.emote('Shy', '1', true);
+const beforeReactions = spoken;
+for (const type of ['jump', 'happy', 'look', 'surprise', 'sleepy']) {
+  pair.react(type);
+  advance(600, 'Idle', 'Shy');
+  assert.equal(view.dataset.leftReaction, type);
+  assert.ok(!view.dataset.rightReaction);
+}
+pair.stopEmotes();
+advance(2300);
+assert.ok(!view.dataset.leftReaction);
+assert.equal(spoken, beforeReactions);
 
 const issues = [...overlaps].map(
   ([key, frame]) => `${key} at ${frame.ms} ms, gap ${frame.gap.toFixed(4)}`,

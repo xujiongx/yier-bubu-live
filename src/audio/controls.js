@@ -42,6 +42,7 @@ export function bindSoundControls(sound) {
       event.stopPropagation();
     }
     if (event.key === 'Escape') {
+      event.stopPropagation();
       toggle(false);
       trigger.focus({ preventScroll: true });
     }

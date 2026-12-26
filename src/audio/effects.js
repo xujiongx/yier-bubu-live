@@ -51,6 +51,38 @@ function render(ctx, name) {
       rustle(0, 0.031, 1600, 900, 0.14);
       peak = 0.16;
       break;
+    case 'wood':
+      for (const t of [0, 0.136]) {
+        rustle(t, 0.058, 1120, 790, 0.47);
+        tone(t, 0.165, 430, 294, 1);
+        tone(t, 0.093, 760, 682, 0.44);
+      }
+      break;
+    case 'bell':
+      for (const ratio of [1, 2.013, 2.79, 4.24])
+        tone(0, 0.96 / Math.sqrt(ratio), 860 * ratio, 860 * ratio, 1 / ratio, 0.005);
+      peak = 0.18;
+      break;
+    case 'pop':
+      tone(0, 0.144, 216, 770, 1, 0.015);
+      tone(0.016, 0.113, 348, 1140, 0.37);
+      break;
+    case 'page':
+      rustle(0, 0.35, 2610, 2310, 0.49, 0.102);
+      rustle(0.107, 0.239, 1200, 640, 0.69, 0.024);
+      rustle(0.237, 0.161, 750, 440, 0.45);
+      break;
+    case 'rustle':
+      rustle(0, 0.72, 836, 652, 0.61, 0.203);
+      rustle(0.035, 0.55, 2160, 1400, 0.19, 0.292);
+      peak = 0.18;
+      break;
+    case 'crunch':
+      for (const t of [0, 0.052, 0.09, 0.236, 0.28]) {
+        rustle(t, 0.081, 2370, 1380, t ? 0.53 : 0.94, 0.001);
+        rustle(t, 0.108, 681, 410, 0.76);
+      }
+      break;
     case 'step':
       rustle(0, 0.15, 570, 540, 0.28, 0.009);
       tone(0.007, 0.14, 190, 82, 1, 0.012);

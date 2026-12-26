@@ -1,6 +1,7 @@
 import { MathUtils, Vector3 } from 'three';
 import { durations } from './code-actors.js';
 import { drinkTea, embrace } from './pair-motion.js';
+import { lounge, respond } from './responses.js';
 
 const { abs, cos, sin, PI } = Math;
 const { lerp, smoothstep } = MathUtils;
@@ -83,6 +84,12 @@ function legs(b, p) {
       0.039 + 0.219 * seat + 0.2 * side * stride + 0.115 * up,
     );
     foot.scale.set(lerp(0.88, 0.82, seat), 1, 1 - 0.16 * seat);
+    if (p.tag === 'Sofa') {
+      // Let the paws dangle over the cushion without widening the stance.
+      hip.position.x -= side * 0.211 * seat;
+      foot.position.y -= 0.142 * seat;
+      foot.rotation.x += 0.29 * seat;
+    }
   }
 }
 
@@ -227,7 +234,7 @@ function solo(b, p, tag, phase, reduced) {
   }
 }
 
-export function pose(b, tag, elapsed, clock, reduced, pair, cup, home, speech) {
+export function pose(b, tag, elapsed, clock, reduced, pair, cup, home, speech, reaction) {
   // Only blend free gestures. The paired actions already animate their own
   // contact and release, so their timing must stay locked to the props.
   if (b.lastPose && b.lastPose.tag !== tag && !reduced) {
@@ -243,10 +250,13 @@ export function pose(b, tag, elapsed, clock, reduced, pair, cup, home, speech) {
   }
   const breath = reduced ? 0 : sin(2.41 * clock + b.index * 1.08);
   const phase = tag === 'Idle' ? 0 : (elapsed / durations[tag]) % 1;
-  const seat = tag === 'Tea' ? smoothstep(Math.min(elapsed, durations.Tea - elapsed), 0, 0.6) : 0;
+  const seat =
+    pair.sofa?.seat ??
+    (tag === 'Tea' ? smoothstep(Math.min(elapsed, durations.Tea - elapsed), 0, 0.6) : 0);
   const drop = lerp(0.038, 0.15, seat);
   b.body.scale.set(1 + 0.104 * seat, 1 - 0.184 * seat, 1 + 0.17 * seat);
   b.body.position.y = -b.spine.position.y - drop;
+  b.tail.position.z = -0.588 + 0.108 * (pair.sofa?.seat ?? 0);
   const p = {
     tag,
     tilt: (b.white ? 0.027 : -0.027) + breath * 0.019,
@@ -276,7 +286,9 @@ export function pose(b, tag, elapsed, clock, reduced, pair, cup, home, speech) {
   }
   if (tag === 'Tea') drinkTea(b, p, elapsed, cup, home, reduced);
   else if (tag === 'Hug') embrace(b, p, pair);
+  else if (tag === 'Sofa') lounge(b, p, pair.sofa, reduced);
   else solo(b, p, tag, phase, reduced);
+  if (reaction) respond(b, p, reaction, clock, reduced);
   if (b.transition) {
     const from = b.transition;
     const weight = 1 - smoothstep(clock - from.start, 0, 0.16);

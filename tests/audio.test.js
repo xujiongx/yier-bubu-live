@@ -72,7 +72,15 @@ const ctx = {
     };
   },
 };
+assert.deepEqual(cuesFor('Tea', [0]).lines, [[2.71, 'yier-tea']]);
+assert.deepEqual(cuesFor('Tea', [1]).lines, [[0, 'bubu-tea']]);
 const effects = [
+  'wood',
+  'bell',
+  'pop',
+  'page',
+  'rustle',
+  'crunch',
   'tap',
   'step',
   'hug',

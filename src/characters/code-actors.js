@@ -6,6 +6,7 @@ export const durations = {
   Dance: 2.4,
   Hug: 3.6,
   Tea: 4.5,
+  Sofa: 8,
   Cheer: 2.4,
   Shy: 3,
   Wow: 2.4,

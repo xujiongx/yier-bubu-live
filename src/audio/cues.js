@@ -30,6 +30,16 @@ const actions = {
   },
   Dance: { lines: [[0, 'yier-dance']] },
   Rest: { lines: [[0, 'bubu-rest']] },
+  Sofa: {
+    lines: [[0, 'bubu-rest']],
+    effects: [
+      [0.19, 'step'],
+      [0.46, 'step'],
+      [0.73, 'step'],
+      [1, 'step'],
+      [1.8, 'hug'],
+    ],
+  },
   Walk: {
     lines: [
       [0, 'bubu-walk'],
@@ -61,6 +71,10 @@ const gestures = {
 };
 
 export function cuesFor(tag, actors) {
+  if (tag === 'Tea' && actors?.length === 1) {
+    const { lines, effects } = actions.Tea;
+    return { effects, lines: [lines[1 - actors[0]]] };
+  }
   if (actions[tag]) return actions[tag];
   // When both residents are selected, the second waits for the first line
   // to finish. Looping a pose should never repeat a line indefinitely.
