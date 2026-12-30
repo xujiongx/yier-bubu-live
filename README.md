@@ -43,9 +43,11 @@
 
 ## 开发
 
-安装依赖并启动开发服务器
+请使用 Node.js 22.19.0 或更高版本。使用 nvm 时，可在项目根目录运行 `nvm install`，再运行 `nvm use` 选用 `.nvmrc` 指定的版本。项目的 `.npmrc` 使用 npm 官方源，只对本项目生效。
 
-    npm install
+按锁文件安装依赖并启动开发服务器
+
+    npm ci
     npm run dev
 
 运行回归测试，检查物品点击、场景动画、角色动作、语音文件、音效波形、音乐循环、播放中断和静音恢复
@@ -64,13 +66,19 @@
 
 [打开一二布布的小家](https://yier-bubu-live.xujiong520.workers.dev/)
 
-在项目根目录安装依赖并登录对应的 Cloudflare 账号后，运行以下命令检查并更新正式站点。
+项目已将 Wrangler 4.177.0 锁定为开发依赖。安装一次依赖后，部署直接调用本地 Wrangler，无需再用 `npx` 下载。若当前终端仍在使用旧版 Node.js，脚本会为 Wrangler 和构建进程临时选用 nvm 已安装的 22.19.0。
 
-    npm test
-    npx wrangler@4 deploy --dry-run
-    npx wrangler@4 deploy
+先运行测试、生产构建和试部署检查。此命令不会更新线上站点。
 
-Wrangler 按照 wrangler.jsonc 自动执行生产构建，将 dist/ 作为静态资源发布到 Workers。public/.assetsignore 排除了仅供本地参考的表情图。推送 Git 提交不会自动发布。
+    npm run deploy:check
+
+正式发布前请确认已登录目标 Cloudflare 账号。首次登录可运行 `node scripts/wrangler.js login`。确认要更新正式站点时执行
+
+    npm run deploy:cf
+
+也可以用 `pnpm run deploy:check` 检查，用 `pnpm run deploy:cf` 发布。项目已关闭 pnpm 运行脚本前的自动安装，依赖仍由 `npm ci` 按 `package-lock.json` 安装。`npm run deploy` 是正式发布的简写。
+
+正式发布会先运行测试，再由 Wrangler 按照 `wrangler.jsonc` 执行生产构建，将 `dist/` 作为静态资源发布到 Workers。`public/.assetsignore` 排除了仅供本地参考的表情图。推送 Git 提交不会自动发布。
 
 ## 目录
 
